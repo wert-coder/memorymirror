@@ -82,7 +82,7 @@ export function People({
                 <div className="text-[12px] font-medium text-cream-dim">
                   {people.length} {people.length === 1 ? 'person' : 'people'} in your circle
                 </div>
-                <div className="mt-0.5 text-[10.5px] text-muted">
+                <div className="mt-0.5 text-[12px] text-muted">
                   {enrolled > 0
                     ? `${enrolled} with a remembered face`
                     : 'No faces remembered yet — meet them in the mirror'}
@@ -90,7 +90,7 @@ export function People({
               </div>
               <button
                 type="button"
-                className="chip min-h-8 px-3 py-1 text-[11px]"
+                className="chip min-h-8 px-3 py-1 text-[12px]"
                 onClick={onOpenMirror}
               >
                 Open mirror

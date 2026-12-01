@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
+  BookHeart,
   Loader2,
+  MessageCircle,
   Mic,
   NotebookPen,
   ScanFace,
@@ -14,12 +16,15 @@ import { EnrollmentSheet } from '@/components/EnrollmentSheet'
 import { Logo } from '@/components/Logo'
 import { useCamera } from '@/hooks/useCamera'
 import { useFaceEngine } from '@/hooks/useFaceEngine'
+import { memoryPersonIds } from '@/lib/memories'
+import { formatRelative } from '@/lib/utils'
 import { useToast } from '@/components/Toast'
 import { FACE_MODELS } from '@/lib/constants'
-import type { FaceTrack, Person } from '@/types'
+import type { FaceTrack, Memory, Person } from '@/types'
 
 interface MirrorProps {
   people: Person[]
+  memories: Memory[]
   threshold: number
   overlayOpen?: boolean
   onOpenPerson: (personId: string) => void
@@ -30,6 +35,7 @@ interface MirrorProps {
 
 export function Mirror({
   people,
+  memories,
   threshold,
   overlayOpen = false,
   onOpenPerson,
@@ -93,6 +99,20 @@ export function Mirror({
   const primaryPerson = primary?.personId
     ? people.find((person) => person.id === primary.personId)
     : undefined
+
+  const recall = useMemo(() => {
+    if (!primaryPerson) return null
+    const lastMemory = memories.find((memory) =>
+      memoryPersonIds(memory).includes(primaryPerson.id),
+    )
+    const askAbout = lastMemory?.followUps[0] ?? primaryPerson.prompts?.[0]
+    return { lastMemory, askAbout }
+  }, [primaryPerson, memories])
+
+  const alsoHere = recognized
+    .slice(1, 4)
+    .map((track) => people.find((person) => person.id === track.personId))
+    .filter((person): person is Person => Boolean(person))
 
   const statusText = !cameraOn
     ? camera.permission === 'requesting'
@@ -180,7 +200,7 @@ export function Mirror({
                   <ScanFace size={17} />
                   Turn on the mirror
                 </button>
-                <p className="mt-4 flex items-center gap-2 text-[10.5px] text-muted">
+                <p className="mt-4 flex items-center gap-2 text-[12px] text-muted">
                   <span className="h-1 w-1 rounded-full bg-teal" />
                   The camera is only used while this screen is open
                 </p>
@@ -240,41 +260,78 @@ export function Mirror({
         <div className="mirror-bottom">
           <div className="space-y-3">
             {primary && primaryPerson ? (
-              <div className="presence-card">
-                <button
-                  type="button"
-                  className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                  onClick={() => onOpenPerson(primaryPerson.id)}
-                >
-                  <Avatar name={primaryPerson.name} src={primaryPerson.avatar} size={52} ring />
-                  <div className="min-w-0">
-                    <div className="truncate text-[15px] font-semibold tracking-[-0.01em] text-cream">
-                      {primaryPerson.name}
-                    </div>
-                    <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-cream-dim">
-                      <span className="truncate">
+              <>
+                <div className="presence-card items-start">
+                  <button
+                    type="button"
+                    className="flex min-w-0 flex-1 items-start gap-3 text-left"
+                    onClick={() => onOpenPerson(primaryPerson.id)}
+                  >
+                    <Avatar name={primaryPerson.name} src={primaryPerson.avatar} size={52} ring />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[15px] font-semibold tracking-[-0.01em] text-cream">
+                        {primary.confidence !== undefined && primary.confidence < 0.62
+                          ? 'Looks like '
+                          : ''}
+                        {primaryPerson.name}
+                      </div>
+                      <div className="mt-0.5 truncate text-[12px] text-cream-dim">
                         {primaryPerson.relationship || 'Someone you know'}
-                      </span>
-                      {primary.confidence ? (
-                        <>
-                          <span className="text-muted/50">·</span>
-                          <span className="tabular-nums text-teal/80">
-                            {Math.round(primary.confidence * 100)}%
+                      </div>
+                      {recall?.lastMemory && (
+                        <div className="mt-2 flex items-start gap-1.5 text-[12px] leading-snug text-cream-dim">
+                          <BookHeart size={12} className="mt-0.5 shrink-0 text-teal/70" />
+                          <span className="line-clamp-2">
+                            <span className="text-muted">
+                              Last time · {formatRelative(recall.lastMemory.createdAt)}:
+                            </span>{' '}
+                            {recall.lastMemory.title}
                           </span>
-                        </>
-                      ) : null}
+                        </div>
+                      )}
+                      {recall?.askAbout && (
+                        <div className="mt-1.5 flex items-start gap-1.5 text-[12px] leading-snug text-[#f5d9a8]">
+                          <MessageCircle size={12} className="mt-0.5 shrink-0 text-amber/70" />
+                          <span className="line-clamp-2">
+                            <span className="text-amber/70">Ask about:</span> {recall.askAbout}
+                          </span>
+                        </div>
+                      )}
                     </div>
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  className="icon-btn border-teal/30 bg-teal/15 text-teal"
-                  onClick={() => onOpenRecord(primaryPerson.id)}
-                  aria-label={`Record a moment with ${primaryPerson.name}`}
-                >
-                  <Mic size={18} />
-                </button>
-              </div>
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn border-teal/30 bg-teal/15 text-teal"
+                    onClick={() => onOpenRecord(primaryPerson.id)}
+                    aria-label={`Record a moment with ${primaryPerson.name}`}
+                  >
+                    <Mic size={18} />
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {alsoHere.map((person) => (
+                    <button
+                      key={person.id}
+                      type="button"
+                      className="chip gap-1.5 pl-1"
+                      onClick={() => onOpenPerson(person.id)}
+                    >
+                      <Avatar name={person.name} src={person.avatar} size={18} />
+                      {person.name.split(' ')[0]}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className="text-[12px] text-muted underline decoration-muted/40 underline-offset-2 transition hover:text-cream-dim"
+                    onClick={() => {
+                      engine.dismiss(primary.id)
+                      showToast('Okay — I’ll ask again in a moment.')
+                    }}
+                  >
+                    Not them?
+                  </button>
+                </div>
+              </>
             ) : newFace ? (
               <div className="presence-card">
                 <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -291,7 +348,7 @@ export function Mirror({
                   )}
                   <div className="min-w-0">
                     <div className="text-[15px] font-semibold text-cream">Someone new</div>
-                    <div className="mt-0.5 text-[11px] text-cream-dim">
+                    <div className="mt-0.5 text-[12px] text-cream-dim">
                       Would you like to remember them?
                     </div>
                   </div>
@@ -347,13 +404,13 @@ export function Mirror({
             </div>
 
             {engine.status.recognizer === 'loading' && cameraOn && (
-              <p className="text-center text-[10px] text-muted/80">
+              <p className="text-center text-[11.5px] text-muted/80">
                 Loading face memory on this device…
               </p>
             )}
 
             {engine.status.recognizer === 'error' && cameraOn && (
-              <p className="text-center text-[10px] text-muted/80">
+              <p className="text-center text-[11.5px] text-muted/80">
                 Faces can be seen, but matching is unavailable on this device.
               </p>
             )}

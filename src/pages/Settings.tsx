@@ -165,7 +165,7 @@ export function Settings({
             <div className="eyebrow mb-1.5">Your space</div>
             <h1 className="display text-[30px] leading-none text-cream">Settings</h1>
           </div>
-          <span className="rounded-full border border-line px-2.5 py-1 text-[10px] font-medium tabular-nums text-muted">
+          <span className="rounded-full border border-line px-2.5 py-1 text-[11.5px] font-medium tabular-nums text-muted">
             v{APP_VERSION}
           </span>
         </div>
@@ -193,7 +193,7 @@ export function Settings({
                           ? 'Connected to Cloudflare AI'
                           : 'Quiet local mode'}
                     </div>
-                    <div className="mt-0.5 text-[11px] text-muted">
+                    <div className="mt-0.5 text-[12px] text-muted">
                       {health?.ai
                         ? 'Whisper for listening, Llama for finding the details'
                         : 'Transcription needs the deployed app; summaries stay on-device'}
@@ -212,7 +212,7 @@ export function Settings({
               </div>
 
               {!health?.ai && (
-                <p className="mt-4 rounded-xl bg-white/[0.03] px-3.5 py-3 text-[11px] leading-relaxed text-muted">
+                <p className="mt-4 rounded-xl bg-white/[0.03] px-3.5 py-3 text-[12px] leading-relaxed text-muted">
                   {health === null
                     ? 'No /api route was found. Recordings still work as notes, and a small on-device helper writes the summary. Deploy with an AI binding to unlock full transcription.'
                     : 'The AI helper is unavailable right now. You can still record, type, and keep notes — everything else works offline.'}
@@ -221,14 +221,14 @@ export function Settings({
 
               <button
                 type="button"
-                className="mt-3 flex items-center gap-1.5 text-[10.5px] font-medium text-muted transition hover:text-cream-dim"
+                className="mt-3 flex items-center gap-1.5 text-[12px] font-medium text-muted transition hover:text-cream-dim"
                 onClick={() => setShowModels((value) => !value)}
               >
                 <Info size={12} />
                 {showModels ? 'Hide model details' : 'Model details'}
               </button>
               {showModels && (
-                <div className="mt-2 space-y-1 rounded-xl border border-line bg-night/40 p-3 font-mono text-[9.5px] leading-relaxed text-muted">
+                <div className="mt-2 space-y-1 rounded-xl border border-line bg-night/40 p-3 font-mono text-[11px] leading-relaxed text-muted">
                   <div>stt · {MODEL_LABELS.stt}</div>
                   <div>llm · {MODEL_LABELS.llm}</div>
                   <div>provider · Cloudflare Workers AI</div>
@@ -243,12 +243,12 @@ export function Settings({
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <div className="text-[13.5px] font-semibold text-cream">How sure should it be?</div>
-                  <p className="mt-1 max-w-[270px] text-[11px] leading-relaxed text-muted">
+                  <p className="mt-1 max-w-[270px] text-[12px] leading-relaxed text-muted">
                     Higher is safer and shows fewer names. Lower recognizes more readily, with more
                     chance of a mix-up.
                   </p>
                 </div>
-                <span className="shrink-0 rounded-full border border-teal/25 bg-teal/10 px-2.5 py-1 text-[10.5px] font-semibold tabular-nums text-teal">
+                <span className="shrink-0 rounded-full border border-teal/25 bg-teal/10 px-2.5 py-1 text-[12px] font-semibold tabular-nums text-teal">
                   {thresholdPercent}%
                 </span>
               </div>
@@ -262,26 +262,26 @@ export function Settings({
                 onChange={(event) => void handleThreshold(Number(event.target.value))}
                 aria-label="Recognition confidence threshold"
               />
-              <div className="mt-2.5 flex items-center justify-between text-[9.5px] text-muted">
+              <div className="mt-2.5 flex items-center justify-between text-[11px] text-muted">
                 <span>More willing</span>
                 <span className="font-medium text-cream-dim">{sensitivity}</span>
                 <span>More cautious</span>
               </div>
               <div className="mt-4 flex items-center justify-between gap-3 border-t border-line pt-3.5">
-                <span className="text-[10.5px] text-muted">
+                <span className="text-[12px] text-muted">
                   Default is {Math.round(DEFAULT_SETTINGS.recognitionThreshold * 100)}%
                 </span>
                 <div className="flex gap-1.5">
                   <button
                     type="button"
-                    className="chip min-h-8 px-3 py-1 text-[11px]"
+                    className="chip min-h-8 px-3 py-1 text-[12px]"
                     onClick={() => void handleThreshold(DEFAULT_SETTINGS.recognitionThreshold)}
                   >
                     Reset
                   </button>
                   <button
                     type="button"
-                    className="chip min-h-8 px-3 py-1 text-[11px]"
+                    className="chip min-h-8 px-3 py-1 text-[12px]"
                     onClick={onOpenMirror}
                   >
                     Try it
@@ -327,7 +327,7 @@ export function Settings({
                   {busy === 'export' ? (
                     <Loader2 size={14} className="animate-spin text-muted" />
                   ) : (
-                    <span className="text-[10px] text-muted">JSON</span>
+                    <span className="text-[11.5px] text-muted">JSON</span>
                   )}
                 </button>
                 <button
@@ -341,7 +341,7 @@ export function Settings({
                   {busy === 'import' ? (
                     <Loader2 size={14} className="animate-spin text-muted" />
                   ) : (
-                    <span className="text-[10px] text-muted">Replaces everything</span>
+                    <span className="text-[11.5px] text-muted">Replaces everything</span>
                   )}
                 </button>
                 <button
@@ -357,7 +357,7 @@ export function Settings({
                   {busy === 'demo' ? (
                     <Loader2 size={14} className="animate-spin text-muted" />
                   ) : (
-                    <span className="text-[10px] text-muted">{demo ? 'Demo' : '4 people'}</span>
+                    <span className="text-[11.5px] text-muted">{demo ? 'Demo' : '4 people'}</span>
                   )}
                 </button>
               </div>
@@ -386,7 +386,7 @@ export function Settings({
                   <div className="text-[12.5px] font-medium text-cream">
                     {install.installed ? 'Installed as an app' : 'Add to your home screen'}
                   </div>
-                  <div className="mt-0.5 text-[10.5px] text-muted">
+                  <div className="mt-0.5 text-[12px] text-muted">
                     {install.installed
                       ? 'MemoryMirror opens like any other app.'
                       : install.canInstall
@@ -397,7 +397,7 @@ export function Settings({
                 {!install.installed && install.canInstall && (
                   <button
                     type="button"
-                    className="chip min-h-8 px-3 py-1 text-[11px]"
+                    className="chip min-h-8 px-3 py-1 text-[12px]"
                     onClick={() => void install.install()}
                   >
                     Install
@@ -413,7 +413,7 @@ export function Settings({
             <div className="card space-y-4 p-5">
               <div className="flex gap-3">
                 <ShieldCheck size={17} className="mt-0.5 shrink-0 text-teal" />
-                <p className="text-[11.5px] leading-relaxed text-muted">
+                <p className="text-[12.5px] leading-relaxed text-muted">
                   Face embeddings, thumbnails, names, notes, and memories are stored in this
                   browser’s IndexedDB. Nothing is synced to an account. Audio is only sent when you
                   record and ask for a transcript.
@@ -421,9 +421,23 @@ export function Settings({
               </div>
               <div className="flex gap-3">
                 <Database size={17} className="mt-0.5 shrink-0 text-lilac" />
-                <p className="text-[11.5px] leading-relaxed text-muted">
+                <p className="text-[12.5px] leading-relaxed text-muted">
                   Clearing your browser data or this site’s storage removes everything. Export a
                   backup first if you want to keep it.
+                </p>
+              </div>
+              <div className="flex gap-3">
+                <Cloud size={17} className="mt-0.5 shrink-0 text-teal" />
+                <p className="text-[12.5px] leading-relaxed text-muted">
+                  When you record, the audio goes to Cloudflare Workers AI to be transcribed and is
+                  not stored there. Live captions are not used. Nothing records in the background.
+                </p>
+              </div>
+              <div className="flex gap-3">
+                <ShieldCheck size={17} className="mt-0.5 shrink-0 text-amber" />
+                <p className="text-[12.5px] leading-relaxed text-muted">
+                  Only record with everyone’s knowledge. A chime sounds when recording starts and
+                  stops, and there is no covert mode. Ask before adding someone’s face.
                 </p>
               </div>
 
@@ -467,11 +481,14 @@ export function Settings({
 
           <footer className="pb-4 text-center">
             <div className="display text-[18px] text-cream/80">MemoryMirror</div>
-            <p className="mt-1 text-[10.5px] leading-relaxed text-muted">
+            <p className="mt-1 text-[12px] leading-relaxed text-muted">
               A quiet companion, built for the people you love.
             </p>
-            <p className="mt-2 text-[9.5px] text-muted/60">
+            <p className="mt-2 text-[11px] text-muted/60">
               v{APP_VERSION} · local-first · no account
+            </p>
+            <p className="mx-auto mt-3 max-w-[300px] text-[11px] leading-relaxed text-muted/60">
+              A memory aid, not a medical device. It does not diagnose or treat memory loss.
             </p>
           </footer>
         </div>

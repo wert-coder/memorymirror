@@ -70,6 +70,7 @@ try {
   await page.getByRole('button', { name: 'Record a conversation' }).click()
   await page.getByRole('heading', { name: 'What would you like to remember?' }).waitFor()
   await page.locator('.sheet .chip', { hasText: 'Margaret' }).click()
+  await page.getByText('Everyone here knows this may be recorded.').click()
 
   await page.getByRole('button', { name: 'Start recording' }).click()
   await page.getByText('Recording', { exact: true }).waitFor({ timeout: 10_000 })

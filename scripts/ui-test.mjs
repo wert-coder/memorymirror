@@ -83,6 +83,23 @@ try {
   await page.locator('.page-scroll .chip', { hasText: 'All' }).click()
   await page.waitForFunction(() => document.querySelectorAll('.memory-card').length === 8)
 
+  // Recording consent gate and multi-person picker.
+  await page.getByLabel('Record a conversation').click()
+  await page.locator('.sheet').waitFor()
+  const startButton = page.getByRole('button', { name: 'Start recording' })
+  check(await startButton.isDisabled(), 'recording stays off until everyone consents')
+  await page.getByText('Everyone here knows this may be recorded.').click()
+  check(await startButton.isEnabled(), 'consent unlocks recording')
+  await page.locator('.sheet .chip', { hasText: 'Margaret' }).click()
+  await page.locator('.sheet .chip', { hasText: 'James' }).click()
+  check(
+    await page.getByText('2 people in this moment').isVisible(),
+    'a moment can include more than one person',
+  )
+  await shot('20b-record-consent')
+  await page.getByRole('button', { name: 'Close' }).click()
+  await page.locator('.sheet').waitFor({ state: 'detached' })
+
   // Open and close a memory.
   await page.locator('.memory-card').first().click()
   await page.locator('.sheet').waitFor()
@@ -166,6 +183,14 @@ try {
   await page.getByRole('button', { name: 'Model details' }).click()
   check(await page.getByText('whisper-large-v3-turbo').isVisible(), 'model details expand')
   await page.getByRole('button', { name: 'Hide model details' }).click()
+  check(
+    await page.getByText(/Live captions are not used/).isVisible(),
+    'settings disclose exactly what leaves the device',
+  )
+  check(
+    await page.getByText(/not a medical device/).isVisible(),
+    'settings include the medical disclaimer',
+  )
 
   const downloadPromise = page
     .waitForEvent('download', { timeout: 15_000 })

@@ -11,12 +11,18 @@ A calm, privacy-first memory companion for the people you love.
 | **A person** | **Settings** | |
 | <img src="docs/screenshots/person.png" width="240" alt="A person's profile"> | <img src="docs/screenshots/settings.png" width="240" alt="Privacy and AI settings"> | |
 
-MemoryMirror is a mobile-first PWA that helps you recognise familiar faces, keep the important
-parts of conversations, and hold on to the small details that make someone who they are. It was
-rebuilt from the ground up in 2026 from the original MemoryMirror idea.
+MemoryMirror is a mobile-first PWA and a **memory aid for people living with memory loss**, built to
+be set up and maintained by someone who cares for them. It recognises familiar faces, surfaces the
+right detail at the right moment, and keeps the important parts of conversations.
 
-Face data never leaves the browser. Audio only leaves the device when you record a conversation
-and ask for a transcript.
+It is **not a medical device**. It does not diagnose, treat, monitor, or prevent any condition.
+
+Face data never leaves the browser. Audio only leaves the device when you deliberately stop a
+recording and ask for a transcript. Nothing records in the background.
+
+> **Status:** this is the phone-companion prototype of a glasses-oriented idea. A PWA cannot run a
+> camera and microphone continuously in the background on iOS or Android, so the next hardware step
+> is a native companion app, not a hidden always-on web app.
 
 ---
 
@@ -28,32 +34,64 @@ and ask for a transcript.
 - On-device face recognition with OpenCV SFace (int8) through ONNX Runtime Web.
 - Multiple faces tracked at once, with 5-point alignment and a confidence + margin check to avoid
   confusing two similar people.
-- A gentle presence card shows a person's name, relationship, and match confidence.
-- A new face can be enrolled in a single tap; extra views can be added to an existing person.
+- A presence card shows a person's name, relationship, and — the point of the product — **what you
+  talked about last time** and **one thing to ask about**.
+- "Looks like Margaret" language when the match is less certain.
+- A "Not them?" correction that hides a wrong match immediately.
+- A new face can be enrolled in a single tap; extra views can be added to an existing person, and
+  individual face views can be removed from their profile.
 - Nothing is recorded from the camera. The stream stays in the page and stops when you leave.
 
 ### Keeping memories
 
-- Record up to five minutes of audio, with an optional live caption preview via the Web Speech API.
-- Cloudflare Whisper transcribes the recording; Llama 3.1 extracts a title, summary, memorable
-  details, follow-ups, and tags.
+- An explicit consent check before the microphone opens, plus an audible chime and vibration when
+  recording starts and stops. There is no covert mode.
+- Record up to five minutes of audio. Audio is sent to Cloudflare Whisper only when you stop, and is
+  not stored there.
+- Llama 3.1 extracts a title, summary, memorable details, follow-ups, and tags.
 - If the AI helper is unavailable, a private on-device extractor keeps a simple summary and lets
   you edit the transcript before saving.
-- Write notes by hand, attach them to a person, and keep a timeline of everything.
+- A conversation can belong to **several people** at once.
+- Every saved moment can be edited, reassigned, or removed later.
+- Write notes by hand, attach them to one or more people, and keep a timeline of everything.
 
 ### People and timeline
 
-- A searchable circle of people with relationships, notes, remembered faces, and moments together.
-- Person profiles with stats, face views, and all memories in one place.
+- A searchable circle of people with relationships, notes, good questions to ask, remembered faces,
+  and moments together.
+- Per-person consent notes: “They know their face is remembered here.”
+- Person profiles with stats, face views, conversation starters, and all memories in one place.
 - A searchable, filterable timeline grouped by day.
 - Follow-ups surface as small "remember next time" prompts.
 
 ### Private by default
 
 - People, face embeddings, face thumbnails, memories, and settings live in IndexedDB.
+- No account, no analytics, no cloud library.
+- The AI endpoints reject foreign browser origins and apply a best-effort per-IP rate limit, so
+  another site cannot quietly spend the Workers AI allowance.
+- Static responses carry a Content Security Policy and other security headers.
 - JSON export/import for backups, with validation on restore.
 - Demo library to explore the app without entering anything personal.
 - One-tap erase for everything on the device.
+
+---
+
+## Consent and safety
+
+MemoryMirror is designed around the people in front of the wearer, not only the person using it.
+
+- **Ask first.** The app requires a confirmation that everyone present knows a recording may be
+  made. A chime and vibration make the start and stop audible.
+- **No background capture.** The camera is only used while the mirror is open. Audio is only
+  captured after an explicit tap.
+- **No live captions.** The earlier Web Speech preview was removed because browsers may send that
+  audio to their own vendors. The only audio that leaves the device is the recording you choose to
+  transcribe, and it goes to your Cloudflare deployment.
+- **Correction is part of the design.** A wrong name can be dismissed, a wrong face view deleted,
+  and a wrong summary edited. AI summaries should be treated as notes, not facts.
+- **No medical claims.** MemoryMirror is a memory aid. It does not diagnose or treat memory loss.
+  Discuss any care decisions with a qualified clinician.
 
 ---
 
@@ -142,13 +180,14 @@ binding works on Pages without registering a `workers.dev` subdomain.
 
 | Store | Holds |
 | --- | --- |
-| `people` | Name, relationship, notes, avatar, last seen, encounter count |
+| `people` | Name, relationship, notes, conversation starters, consent note, avatar, last seen, encounter count |
 | `faces` | One row per enrolled view: 128-d embedding + 112 px thumbnail |
-| `memories` | Conversation, note, or observation, with transcript, highlights, follow-ups, tags |
-| `settings` | Onboarding, recognition threshold, language, timestamps |
+| `memories` | Conversation, note, or observation, with `personIds`, transcript, highlights, follow-ups, tags |
+| `settings` | Onboarding, recognition threshold, timestamps |
 
-Backups are a single JSON file containing all four stores. Importing validates the shape and
-replaces the local library.
+`personIds` lists everyone who was part of a moment; `personId` remains as the primary person for
+older records and single-person views. Backups are a single JSON file containing all four stores.
+Importing normalises older backups and replaces the local library.
 
 ---
 
@@ -159,7 +198,7 @@ server first for the local suites.
 
 ```bash
 npm run test:visual   # screenshots and layout checks
-npm run test:ui       # people, notes, search, backup, demo, erase
+npm run test:ui       # consent gate, multi-person moments, people, notes, search, backup, erase
 npm run test:face     # fake-camera enrolment and recognition across reload
 npm run test:pwa      # manifest, icons, service worker, offline boot
 npm run test:live     # Whisper + Llama against the deployed app
@@ -176,15 +215,16 @@ deployment. `test:pwa` expects a production preview on `http://127.0.0.1:4173`; 
 
 ```
 functions/
-  _shared.ts            Shared CORS/JSON/env helpers
+  _shared.ts            Same-origin guard, rate limit, JSON/env helpers
   api/health.ts         Reports whether the AI binding is available
   api/stt.ts            multipart audio -> Whisper transcript
   api/llm.ts            messages -> Llama JSON
 public/
+  _headers              CSP and security headers for Pages
   models/               Local SFace + FaceLandmarker models
   wasm/                 ORT single-threaded WASM binaries
 src/
-  components/           Sheets, cards, overlays, navigation
+  components/           Sheets, cards, pickers, overlays, navigation
   hooks/                Camera, face engine, install prompt
   lib/
     face/               Alignment, detection, recognition, tracking
@@ -215,8 +255,10 @@ src/
   they are close enough to enrol.
 - iOS Safari can pause the camera when audio recording starts; if that happens, the recording still
   continues and the camera resumes when you return to the mirror.
-- Web Speech live captions are browser-dependent and are only a preview; the saved transcript comes
-  from Whisper (or your typed edits).
+- A PWA cannot capture camera or microphone continuously in the background. This build is the
+  foreground phone companion; an always-available glasses product needs a native runtime.
+- AI summaries can be incomplete or wrong. They are editable and should never be treated as a
+  clinical record.
 - Workers AI free allowances and model availability vary by region and account.
 
 ---
