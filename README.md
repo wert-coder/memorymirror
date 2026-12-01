@@ -2,7 +2,14 @@
 
 A calm, privacy-first memory companion for the people you love.
 
-**Live:** [memorymirror-app.pages.dev](https://memorymirror-app.pages.dev)
+**Live:** [memorymirror-app.pages.dev](https://memorymirror-app.pages.dev) · **Source:**
+[github.com/wert-coder/memorymirror](https://github.com/wert-coder/memorymirror)
+
+| Mirror | Moments | People |
+| --- | --- | --- |
+| <img src="docs/screenshots/mirror.png" width="240" alt="Mirror waiting for the camera"> | <img src="docs/screenshots/timeline.png" width="240" alt="Timeline of memories"> | <img src="docs/screenshots/people.png" width="240" alt="The people in your circle"> |
+| **A person** | **Settings** | |
+| <img src="docs/screenshots/person.png" width="240" alt="A person's profile"> | <img src="docs/screenshots/settings.png" width="240" alt="Privacy and AI settings"> | |
 
 MemoryMirror is a mobile-first PWA that helps you recognise familiar faces, keep the important
 parts of conversations, and hold on to the small details that make someone who they are. It was
