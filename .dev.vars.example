@@ -1,0 +1,8 @@
+# Optional REST fallback for local development.
+# The deployed app uses the Workers AI binding, so no token is needed there.
+CLOUDFLARE_ACCOUNT_ID=
+CLOUDFLARE_API_TOKEN=
+
+# Optional model overrides.
+STT_MODEL=@cf/openai/whisper-large-v3-turbo
+LLM_MODEL=@cf/meta/llama-3.1-8b-instruct-fp8-fast
