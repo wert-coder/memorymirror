@@ -1,4 +1,5 @@
 import { getDB } from '@/lib/db'
+import { memoryPersonIds } from '@/lib/memories'
 import { uid } from '@/lib/utils'
 import type { Person } from '@/types'
 
@@ -20,6 +21,8 @@ export interface NewPersonInput {
   name: string
   relationship?: string
   notes?: string
+  prompts?: string[]
+  consentAt?: number
   avatar?: string
 }
 
@@ -31,6 +34,8 @@ export async function createPerson(input: NewPersonInput): Promise<Person> {
     name: input.name.trim(),
     relationship: input.relationship?.trim() ?? '',
     notes: input.notes?.trim() ?? '',
+    prompts: input.prompts?.filter(Boolean),
+    consentAt: input.consentAt,
     avatar: input.avatar,
     lastSeenAt: now,
     encounterCount: 0,
@@ -83,10 +88,26 @@ export async function deletePerson(id: string): Promise<void> {
   const db = await getDB()
   const tx = db.transaction(['people', 'faces', 'memories'], 'readwrite')
   const faces = await tx.objectStore('faces').index('by-person').getAllKeys(id)
-  const memories = await tx.objectStore('memories').index('by-person').getAllKeys(id)
+  const memories = await tx.objectStore('memories').getAll()
+
+  for (const memory of memories) {
+    const linked = memoryPersonIds(memory)
+    if (!linked.includes(id)) continue
+    const remaining = linked.filter((personId) => personId !== id)
+    if (remaining.length === 0) {
+      await tx.objectStore('memories').delete(memory.id)
+    } else {
+      await tx.objectStore('memories').put({
+        ...memory,
+        personIds: remaining,
+        personId: remaining[0],
+        updatedAt: Date.now(),
+      })
+    }
+  }
+
   await Promise.all([
     ...faces.map((key) => tx.objectStore('faces').delete(key)),
-    ...memories.map((key) => tx.objectStore('memories').delete(key)),
     tx.objectStore('people').delete(id),
     tx.done,
   ])
@@ -98,8 +119,9 @@ export async function memoryCountsByPerson(): Promise<Record<string, number>> {
   const memories = await db.getAll('memories')
   const counts: Record<string, number> = {}
   for (const memory of memories) {
-    if (!memory.personId) continue
-    counts[memory.personId] = (counts[memory.personId] ?? 0) + 1
+    for (const personId of memoryPersonIds(memory)) {
+      counts[personId] = (counts[personId] ?? 0) + 1
+    }
   }
   return counts
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AlertCircle, Loader2 } from 'lucide-react'
 import { BottomNav } from '@/components/BottomNav'
 import { Logo, Wordmark } from '@/components/Logo'
+import { MemoryEditSheet } from '@/components/MemoryEditSheet'
 import { MemorySheet } from '@/components/MemorySheet'
 import { NoteSheet } from '@/components/NoteSheet'
 import { PersonFormSheet } from '@/components/PersonFormSheet'
@@ -13,7 +14,7 @@ import { Timeline } from '@/pages/Timeline'
 import { People } from '@/pages/People'
 import { PersonDetail } from '@/pages/PersonDetail'
 import { Settings } from '@/pages/Settings'
-import { listMemories } from '@/lib/memories'
+import { listMemories, memoryPersonIds } from '@/lib/memories'
 import { listPeople, memoryCountsByPerson, faceCountsByPerson } from '@/lib/people'
 import { getSettings, saveSettings } from '@/lib/settings'
 import { seedDemoData } from '@/lib/demo'
@@ -50,6 +51,7 @@ function AppContent() {
   const [personFormOpen, setPersonFormOpen] = useState(false)
   const [editingPerson, setEditingPerson] = useState<Person | null>(null)
   const [selectedMemory, setSelectedMemory] = useState<Memory | null>(null)
+  const [editingMemory, setEditingMemory] = useState<Memory | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -89,7 +91,10 @@ function AppContent() {
   )
 
   const personMemories = useMemo(
-    () => (activePerson ? memories.filter((memory) => memory.personId === activePerson.id) : []),
+    () =>
+      activePerson
+        ? memories.filter((memory) => memoryPersonIds(memory).includes(activePerson.id))
+        : [],
     [activePerson, memories],
   )
 
@@ -136,9 +141,11 @@ function AppContent() {
     setPersonId(null)
   }
 
-  const selectedMemoryPerson = selectedMemory?.personId
-    ? people.find((person) => person.id === selectedMemory.personId)
-    : undefined
+  const selectedMemoryPersonIds = selectedMemory ? memoryPersonIds(selectedMemory) : []
+  const selectedMemoryPeople = people.filter((person) =>
+    selectedMemoryPersonIds.includes(person.id),
+  )
+  const selectedMemoryPerson = selectedMemoryPeople[0]
 
   const onboarded = settings?.onboarded ?? false
   const showShell = !loading && !loadError && Boolean(settings) && onboarded
@@ -153,7 +160,7 @@ function AppContent() {
               <Logo size={64} />
             </div>
             <Wordmark />
-            <div className="flex items-center gap-2 text-[11px] text-muted">
+            <div className="flex items-center gap-2 text-[12px] text-muted">
               <Loader2 size={13} className="animate-spin" />
               Opening your library…
             </div>
@@ -184,10 +191,12 @@ function AppContent() {
               setTab('mirror')
             }}
             onOpenMemory={setSelectedMemory}
+            onDataChanged={refresh}
           />
         ) : tab === 'mirror' ? (
           <Mirror
             people={people}
+            memories={memories}
             threshold={settings.recognitionThreshold}
             overlayOpen={recordOpen || noteOpen || personFormOpen || Boolean(selectedMemory)}
             onOpenPerson={openPerson}
@@ -279,14 +288,29 @@ function AppContent() {
         open={Boolean(selectedMemory)}
         memory={selectedMemory}
         person={selectedMemoryPerson}
+        participants={selectedMemoryPeople}
         onClose={() => setSelectedMemory(null)}
         onDeleted={() => {
           refresh()
           showToast('The moment was removed.')
         }}
+        onEdit={() => {
+          setEditingMemory(selectedMemory)
+          setSelectedMemory(null)
+        }}
         onOpenPerson={(id) => {
           setSelectedMemory(null)
           openPerson(id)
+        }}
+      />
+
+      <MemoryEditSheet
+        memory={editingMemory}
+        people={people}
+        onClose={() => setEditingMemory(null)}
+        onSaved={() => {
+          refresh()
+          showToast('The moment was updated.')
         }}
       />
     </>

@@ -3,6 +3,7 @@ import { BookHeart, Mic, NotebookPen, Search, X } from 'lucide-react'
 import { EmptyState } from '@/components/EmptyState'
 import { MemoryCard } from '@/components/MemoryCard'
 import { MEMORY_TYPE_LABELS } from '@/lib/constants'
+import { memoryPersonIds } from '@/lib/memories'
 import { formatDay, groupByDay } from '@/lib/utils'
 import type { Memory, MemoryType, Person } from '@/types'
 
@@ -44,7 +45,9 @@ export function Timeline({
     return memories.filter((memory) => {
       if (filter !== 'all' && memory.type !== filter) return false
       if (!needle) return true
-      const person = memory.personId ? peopleById.get(memory.personId) : undefined
+      const participants = memoryPersonIds(memory)
+        .map((id) => peopleById.get(id))
+        .filter((person): person is Person => Boolean(person))
       const haystack = [
         memory.title,
         memory.summary,
@@ -52,8 +55,7 @@ export function Timeline({
         memory.tags.join(' '),
         memory.highlights.join(' '),
         memory.followUps.join(' '),
-        person?.name ?? '',
-        person?.relationship ?? '',
+        ...participants.map((person) => `${person.name} ${person.relationship}`),
       ]
         .join(' ')
         .toLowerCase()
@@ -134,7 +136,7 @@ export function Timeline({
           </div>
 
           <div className="mt-1 flex items-baseline justify-between px-0.5">
-            <p className="text-[11px] text-muted">
+            <p className="text-[12px] text-muted">
               {memories.length === 0
                 ? 'Nothing kept yet'
                 : searching
@@ -142,7 +144,7 @@ export function Timeline({
                   : `${memories.length} ${memories.length === 1 ? 'moment' : 'moments'} kept`}
             </p>
             {filter !== 'all' && (
-              <span className="text-[10px] uppercase tracking-[0.12em] text-muted/70">
+              <span className="text-[11.5px] uppercase tracking-[0.12em] text-muted/70">
                 {MEMORY_TYPE_LABELS[filter]}
               </span>
             )}
@@ -194,7 +196,7 @@ export function Timeline({
                       <MemoryCard
                         key={memory.id}
                         memory={memory}
-                        person={memory.personId ? peopleById.get(memory.personId) : undefined}
+                        person={peopleById.get(memoryPersonIds(memory)[0] ?? '')}
                         onClick={() => onOpenMemory(memory)}
                       />
                     ))}

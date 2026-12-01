@@ -6,6 +6,7 @@ import {
   Loader2,
   MessageCircle,
   NotebookPen,
+  Pencil,
   Quote,
   Trash2,
   UserRound,
@@ -27,8 +28,11 @@ interface MemorySheetProps {
   open: boolean
   memory: Memory | null
   person?: Person
+  /** Everyone linked to this moment. Falls back to `person`. */
+  participants?: Person[]
   onClose: () => void
   onDeleted: (memoryId: string) => void
+  onEdit: () => void
   onOpenPerson?: (personId: string) => void
 }
 
@@ -36,8 +40,10 @@ export function MemorySheet({
   open,
   memory,
   person,
+  participants,
   onClose,
   onDeleted,
+  onEdit,
   onOpenPerson,
 }: MemorySheetProps) {
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -54,6 +60,7 @@ export function MemorySheet({
 
   const meta = TYPE_META[memory.type]
   const Icon = meta.Icon
+  const everyone = participants && participants.length > 0 ? participants : person ? [person] : []
 
   async function handleDelete() {
     if (!memory || busy) return
@@ -74,24 +81,40 @@ export function MemorySheet({
           <Icon size={17} />
         </div>
         <div className="min-w-0 flex-1">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.13em] text-teal/80">
+          <div className="text-[12px] font-semibold uppercase tracking-[0.13em] text-teal/80">
             {meta.label}
           </div>
-          <div className="text-[10.5px] text-muted">
+          <div className="text-[12px] text-muted">
             {formatDate(memory.createdAt)} · {formatTime(memory.createdAt)}
           </div>
         </div>
-        {person && (
-          <button
-            type="button"
-            className="chip gap-2 pl-1.5"
-            onClick={() => onOpenPerson?.(person.id)}
-          >
-            <Avatar name={person.name} src={person.avatar} size={24} />
-            {person.name.split(' ')[0]}
-            <ChevronRight size={12} />
-          </button>
+        {everyone.length > 0 && (
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
+            {everyone.slice(0, 3).map((participant) => (
+              <button
+                key={participant.id}
+                type="button"
+                className="chip gap-2 pl-1.5"
+                onClick={() => onOpenPerson?.(participant.id)}
+              >
+                <Avatar name={participant.name} src={participant.avatar} size={24} />
+                {participant.name.split(' ')[0]}
+                <ChevronRight size={12} />
+              </button>
+            ))}
+            {everyone.length > 3 && (
+              <span className="text-[12px] text-muted">+{everyone.length - 3}</span>
+            )}
+          </div>
         )}
+        <button
+          type="button"
+          className="icon-btn -mt-1 shrink-0"
+          onClick={onEdit}
+          aria-label="Edit this moment"
+        >
+          <Pencil size={16} />
+        </button>
         <button
           type="button"
           className="icon-btn -mr-1 -mt-1 shrink-0"
@@ -161,7 +184,7 @@ export function MemorySheet({
           {memory.tags.map((tag) => (
             <span
               key={tag}
-              className="rounded-full border border-line px-2.5 py-1 text-[10px] font-medium text-muted"
+              className="rounded-full border border-line px-2.5 py-1 text-[11.5px] font-medium text-muted"
             >
               #{tag}
             </span>

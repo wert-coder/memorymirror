@@ -1,4 +1,5 @@
 import { getDB } from '@/lib/db'
+import { memoryPersonIds } from '@/lib/memories'
 import { saveSettings } from '@/lib/settings'
 import { uid } from '@/lib/utils'
 import type { Memory, Person } from '@/types'
@@ -178,6 +179,7 @@ export async function seedDemoData(): Promise<DemoResult> {
 
   const memories: Memory[] = specs.map((spec) => ({
     id: uid(),
+    personIds: spec.personId ? [spec.personId] : [],
     personId: spec.personId,
     type: spec.type,
     title: spec.title,
@@ -224,8 +226,19 @@ export async function clearDemoContent(): Promise<void> {
 
   const memories = await tx.objectStore('memories').getAll()
   for (const memory of memories) {
-    if (memory.isDemo || (memory.personId && demoIds.has(memory.personId))) {
+    if (memory.isDemo) {
       void tx.objectStore('memories').delete(memory.id)
+      continue
+    }
+    const linked = memoryPersonIds(memory)
+    const remaining = linked.filter((personId) => !demoIds.has(personId))
+    if (remaining.length !== linked.length) {
+      void tx.objectStore('memories').put({
+        ...memory,
+        personIds: remaining,
+        personId: remaining[0],
+        updatedAt: Date.now(),
+      })
     }
   }
 

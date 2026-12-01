@@ -25,6 +25,8 @@ export function PersonFormSheet({
   const [name, setName] = useState('')
   const [relationship, setRelationship] = useState('')
   const [notes, setNotes] = useState('')
+  const [prompts, setPrompts] = useState('')
+  const [consent, setConsent] = useState(false)
   const [avatar, setAvatar] = useState<string | undefined>()
   const [busy, setBusy] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -38,6 +40,8 @@ export function PersonFormSheet({
     setName(person?.name ?? '')
     setRelationship(person?.relationship ?? '')
     setNotes(person?.notes ?? '')
+    setPrompts((person?.prompts ?? []).join('\n'))
+    setConsent(Boolean(person?.consentAt))
     setAvatar(person?.avatar)
     setBusy(false)
     setConfirmDelete(false)
@@ -58,15 +62,29 @@ export function PersonFormSheet({
     if (!clean || busy) return
     setBusy(true)
     setError(null)
+    const cleanPrompts = prompts
+      .split(/\n|,/)
+      .map((prompt) => prompt.trim())
+      .filter(Boolean)
+      .slice(0, 6)
     try {
       const saved = person
         ? await updatePerson(person.id, {
             name: clean,
             relationship,
             notes,
+            prompts: cleanPrompts,
+            consentAt: consent ? (person.consentAt ?? Date.now()) : undefined,
             avatar,
           })
-        : await createPerson({ name: clean, relationship, notes, avatar })
+        : await createPerson({
+            name: clean,
+            relationship,
+            notes,
+            prompts: cleanPrompts,
+            consentAt: consent ? Date.now() : undefined,
+            avatar,
+          })
       if (!saved) throw new Error('That person could not be found.')
       onSaved(saved)
       onClose()
@@ -159,7 +177,9 @@ export function PersonFormSheet({
             <Camera size={15} />
             {avatar ? 'Change photo' : 'Add a photo'}
           </button>
-          <p className="mt-2 text-[10.5px] text-muted">Optional · stays on this device</p>
+          <p className="mt-2 text-[12px] text-muted">
+            Profile photo only · face memory is added in the mirror
+          </p>
           <input
             ref={fileRef}
             type="file"
@@ -205,7 +225,7 @@ export function PersonFormSheet({
               <button
                 key={option}
                 type="button"
-                className="chip min-h-8 px-3 py-1 text-[11px]"
+                className="chip min-h-8 px-3 py-1 text-[12px]"
                 data-active={relationship === option}
                 onClick={() => setRelationship(option)}
               >
@@ -226,6 +246,35 @@ export function PersonFormSheet({
             placeholder="Anything that helps you remember them…"
           />
         </div>
+        <div>
+          <label className="field-label" htmlFor="person-prompts">
+            Good things to ask about
+          </label>
+          <textarea
+            id="person-prompts"
+            className="input"
+            value={prompts}
+            onChange={(event) => setPrompts(event.target.value)}
+            placeholder={'Her garden, the blue chair, how Dad is doing…\nOne per line, up to six.'}
+          />
+          <p className="mt-2 text-[12px] leading-relaxed text-muted">
+            One of these can appear under their name when the mirror recognizes them.
+          </p>
+        </div>
+        <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-line bg-white/[0.025] p-3.5">
+          <input
+            type="checkbox"
+            className="mt-0.5 h-4 w-4 accent-[#77e6d1]"
+            checked={consent}
+            onChange={(event) => setConsent(event.target.checked)}
+          />
+          <span className="text-[12.5px] leading-relaxed text-cream-dim">
+            They know their face is remembered here.
+            <span className="mt-0.5 block text-[12px] text-muted">
+              Ask before adding someone. This note stays on your device.
+            </span>
+          </span>
+        </label>
         {error && (
           <div className="rounded-2xl border border-coral/25 bg-coral/10 px-4 py-3 text-[12px] text-coral">
             {error}

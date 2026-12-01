@@ -31,8 +31,6 @@ export async function buildBackup(): Promise<string> {
       id: 'app',
       onboarded: true,
       recognitionThreshold: 0.5,
-      autoEnroll: true,
-      sttLanguage: 'en',
       createdAt: Date.now(),
       updatedAt: Date.now(),
     },
@@ -70,7 +68,14 @@ export async function importBackup(text: string): Promise<void> {
   }
 
   const people = backup.people.filter(isPerson)
-  const memories = backup.memories.filter(isMemory)
+  const memories = backup.memories.filter(isMemory).map((memory) => {
+    const personIds = Array.isArray(memory.personIds)
+      ? memory.personIds.filter((id): id is string => typeof id === 'string')
+      : memory.personId
+        ? [memory.personId]
+        : []
+    return { ...memory, personIds, personId: personIds[0] }
+  })
   const faces = Array.isArray(backup.faces) ? backup.faces.filter(isFace) : []
   const settings = isSettings(backup.settings) ? backup.settings : null
 

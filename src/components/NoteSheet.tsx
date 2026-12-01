@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Loader2, NotebookPen } from 'lucide-react'
 import { Sheet } from './Sheet'
-import { PersonPicker } from './PersonPicker'
+import { PeopleMultiPicker } from './PeopleMultiPicker'
 import { saveMemory } from '@/lib/memories'
 import type { Memory, Person } from '@/types'
 
@@ -16,7 +16,9 @@ interface NoteSheetProps {
 export function NoteSheet({ open, people, defaultPersonId, onClose, onSaved }: NoteSheetProps) {
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
-  const [personId, setPersonId] = useState<string | undefined>(defaultPersonId)
+  const [personIds, setPersonIds] = useState<string[]>(
+    defaultPersonId ? [defaultPersonId] : [],
+  )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -24,7 +26,7 @@ export function NoteSheet({ open, people, defaultPersonId, onClose, onSaved }: N
     if (!open) return
     setTitle('')
     setBody('')
-    setPersonId(defaultPersonId)
+    setPersonIds(defaultPersonId ? [defaultPersonId] : [])
     setBusy(false)
     setError(null)
   }, [open, defaultPersonId])
@@ -36,7 +38,7 @@ export function NoteSheet({ open, people, defaultPersonId, onClose, onSaved }: N
     setError(null)
     try {
       const memory = await saveMemory({
-        personId,
+        personIds,
         type: 'note',
         title: title.trim() || clean.split(/\s+/).slice(0, 7).join(' '),
         summary: clean,
@@ -101,10 +103,10 @@ export function NoteSheet({ open, people, defaultPersonId, onClose, onSaved }: N
         </div>
         <div>
           <span className="field-label">About</span>
-          <PersonPicker
+          <PeopleMultiPicker
             people={people}
-            value={personId}
-            onChange={(value) => setPersonId(value)}
+            value={personIds}
+            onChange={setPersonIds}
           />
         </div>
         {error && (

@@ -6,11 +6,15 @@ import {
   NotebookPen,
   Pencil,
   ScanFace,
+  ShieldCheck,
   Sparkles,
+  Trash2,
+  X,
 } from 'lucide-react'
 import { Avatar } from '@/components/Avatar'
 import { MemoryCard } from '@/components/MemoryCard'
-import { listFaces } from '@/lib/faces'
+import { useToast } from '@/components/Toast'
+import { deleteFace, listFaces } from '@/lib/faces'
 import { formatDate, formatDay, formatRelative, groupByDay } from '@/lib/utils'
 import type { FaceSample, Memory, Person } from '@/types'
 
@@ -23,6 +27,7 @@ interface PersonDetailProps {
   onNote: () => void
   onOpenMirror: () => void
   onOpenMemory: (memory: Memory) => void
+  onDataChanged: () => void
 }
 
 export function PersonDetail({
@@ -34,8 +39,28 @@ export function PersonDetail({
   onNote,
   onOpenMirror,
   onOpenMemory,
+  onDataChanged,
 }: PersonDetailProps) {
+  const { showToast } = useToast()
   const [faces, setFaces] = useState<FaceSample[]>([])
+  const [confirmFaceId, setConfirmFaceId] = useState<string | null>(null)
+  const [removingFace, setRemovingFace] = useState(false)
+
+  async function removeFace(faceId: string) {
+    if (removingFace) return
+    setRemovingFace(true)
+    try {
+      await deleteFace(faceId)
+      setFaces((current) => current.filter((face) => face.id !== faceId))
+      setConfirmFaceId(null)
+      onDataChanged()
+      showToast('That face view was removed.')
+    } catch {
+      showToast('Could not remove that face view.', 'error')
+    } finally {
+      setRemovingFace(false)
+    }
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -79,11 +104,11 @@ export function PersonDetail({
           </h1>
           <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
             {person.relationship && (
-              <span className="rounded-full border border-teal/25 bg-teal/10 px-3 py-1 text-[11px] font-medium text-teal">
+              <span className="rounded-full border border-teal/25 bg-teal/10 px-3 py-1 text-[12px] font-medium text-teal">
                 {person.relationship}
               </span>
             )}
-            <span className="text-[11px] text-muted">
+            <span className="text-[12px] text-muted">
               Seen {formatRelative(person.lastSeenAt)}
             </span>
           </div>
@@ -134,9 +159,30 @@ export function PersonDetail({
                 their tea — are often the ones worth keeping.
               </p>
             )}
-            <div className="mt-4 flex items-center gap-2 border-t border-line pt-3 text-[10.5px] text-muted">
+            {person.prompts && person.prompts.length > 0 && (
+              <div className="mt-4 border-t border-line pt-4">
+                <div className="eyebrow mb-2.5">Good things to ask</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {person.prompts.map((prompt) => (
+                    <span
+                      key={prompt}
+                      className="rounded-full border border-teal/20 bg-teal/10 px-2.5 py-1 text-[12px] text-teal/90"
+                    >
+                      {prompt}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3 text-[12px] text-muted">
               <Sparkles size={12} className="text-amber/80" />
               In your circle since {formatDate(person.createdAt)}
+              {person.consentAt && (
+                <span className="ml-auto inline-flex items-center gap-1 text-teal/80">
+                  <ShieldCheck size={12} />
+                  Consent noted
+                </span>
+              )}
             </div>
           </section>
 
@@ -145,27 +191,63 @@ export function PersonDetail({
               <h2 className="eyebrow">Remembered faces</h2>
               <button
                 type="button"
-                className="text-[11px] font-medium text-teal/80 hover:text-teal"
+                className="text-[12px] font-medium text-teal/80 hover:text-teal"
                 onClick={onOpenMirror}
               >
                 {faces.length > 0 ? 'Add another view' : 'Meet in mirror'}
               </button>
             </div>
             {faces.length > 0 ? (
-              <div className="no-scrollbar -mx-5 flex gap-2.5 overflow-x-auto px-5 pb-1">
-                {faces.map((face) => (
-                  <figure key={face.id} className="shrink-0">
-                    <img
-                      src={face.thumbnail}
-                      alt={`Remembered face of ${person.name}`}
-                      className="h-[84px] w-[84px] rounded-[20px] border border-line object-cover"
-                    />
-                    <figcaption className="mt-1.5 text-center text-[9px] text-muted">
-                      {formatRelative(face.createdAt)}
-                    </figcaption>
-                  </figure>
-                ))}
-              </div>
+              <>
+                <div className="no-scrollbar -mx-5 flex gap-2.5 overflow-x-auto px-5 pb-1">
+                  {faces.map((face) => (
+                    <figure key={face.id} className="relative shrink-0">
+                      <img
+                        src={face.thumbnail}
+                        alt={`Remembered face of ${person.name}`}
+                        className="h-[84px] w-[84px] rounded-[20px] border border-line object-cover"
+                      />
+                      <button
+                        type="button"
+                        className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full border border-white/15 bg-night/80 text-cream-dim backdrop-blur transition hover:text-coral"
+                        onClick={() => setConfirmFaceId(face.id)}
+                        aria-label={`Remove this face view of ${person.name}`}
+                      >
+                        <X size={12} />
+                      </button>
+                      <figcaption className="mt-1.5 text-center text-[11.5px] text-muted">
+                        {formatRelative(face.createdAt)}
+                      </figcaption>
+                    </figure>
+                  ))}
+                </div>
+                {confirmFaceId && (
+                  <div className="mt-3 rounded-2xl border border-coral/25 bg-coral/10 p-3.5">
+                    <p className="text-[12px] leading-relaxed text-coral">
+                      Remove this face view? The rest of {person.name.split(' ')[0]}’s profile stays.
+                    </p>
+                    <div className="mt-3 flex gap-2">
+                      <button
+                        type="button"
+                        className="btn btn-danger min-h-10 flex-1 text-[12px]"
+                        onClick={() => void removeFace(confirmFaceId)}
+                        disabled={removingFace}
+                      >
+                        <Trash2 size={13} />
+                        Remove
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-secondary min-h-10 flex-1 text-[12px]"
+                        onClick={() => setConfirmFaceId(null)}
+                        disabled={removingFace}
+                      >
+                        Keep
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
             ) : (
               <div className="card-soft flex items-center gap-3.5 p-4">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-dashed border-teal/30 bg-teal/10 text-teal">
@@ -175,13 +257,13 @@ export function PersonDetail({
                   <div className="text-[12.5px] font-medium text-cream">
                     No face remembered yet
                   </div>
-                  <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
+                  <p className="mt-0.5 text-[12px] leading-relaxed text-muted">
                     Open the mirror and let their face be added to this profile.
                   </p>
                 </div>
                 <button
                   type="button"
-                  className="chip min-h-8 shrink-0 px-3 py-1 text-[11px]"
+                  className="chip min-h-8 shrink-0 px-3 py-1 text-[12px]"
                   onClick={onOpenMirror}
                 >
                   Open
@@ -193,7 +275,7 @@ export function PersonDetail({
           <section>
             <div className="mb-2 flex items-center justify-between">
               <h2 className="eyebrow">Moments together</h2>
-              <span className="text-[10.5px] tabular-nums text-muted">
+              <span className="text-[12px] tabular-nums text-muted">
                 {memories.length} {memories.length === 1 ? 'memory' : 'memories'}
               </span>
             </div>

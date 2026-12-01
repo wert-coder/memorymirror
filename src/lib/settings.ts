@@ -38,7 +38,5 @@ export async function resetSettings(): Promise<AppSettings> {
   return saveSettings({
     onboarded: false,
     recognitionThreshold: DEFAULT_SETTINGS.recognitionThreshold,
-    autoEnroll: DEFAULT_SETTINGS.autoEnroll,
-    sttLanguage: DEFAULT_SETTINGS.sttLanguage,
   })
 }

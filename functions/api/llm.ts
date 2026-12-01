@@ -5,6 +5,8 @@ import {
   json,
   MODELS,
   preflight,
+  rateLimit,
+  rejectForeignOrigin,
   type Env,
 } from '../_shared'
 
@@ -45,6 +47,12 @@ function outputText(result: LlmOutput | undefined): string | null {
 export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
   if (request.method === 'OPTIONS') return preflight()
   if (request.method !== 'POST') return errorResponse('Method not allowed', 405)
+
+  const originError = rejectForeignOrigin(request)
+  if (originError) return originError
+
+  const limited = rateLimit(request, 'llm', 60, 10 * 60_000)
+  if (limited) return limited
 
   if (!canUseAI(env)) {
     return errorResponse(

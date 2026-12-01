@@ -35,12 +35,12 @@ export function MemoryCard({ memory, person, onClick, showPerson = true }: Memor
           <h4 className="line-clamp-2 text-[14.5px] font-semibold leading-snug tracking-[-0.01em] text-cream">
             {memory.title}
           </h4>
-          <span className="shrink-0 pt-0.5 text-[10.5px] tabular-nums text-muted">
+          <span className="shrink-0 pt-0.5 text-[12px] tabular-nums text-muted">
             {formatTime(memory.createdAt)}
           </span>
         </div>
         {showPerson && person && (
-          <div className="mt-0.5 text-[11px] font-medium text-teal/80">{person.name}</div>
+          <div className="mt-0.5 text-[12px] font-medium text-teal/80">{person.name}</div>
         )}
         <p className="mt-1.5 line-clamp-2 text-[12.5px] leading-relaxed text-muted">
           {memory.summary || 'A moment saved without notes.'}
@@ -55,7 +55,7 @@ export function MemoryCard({ memory, person, onClick, showPerson = true }: Memor
           {memory.tags.slice(0, 2).map((tag) => (
             <span
               key={tag}
-              className="rounded-full border border-line px-2 py-0.5 text-[9.5px] font-medium text-muted"
+              className="rounded-full border border-line px-2 py-0.5 text-[11px] font-medium text-muted"
             >
               {tag}
             </span>

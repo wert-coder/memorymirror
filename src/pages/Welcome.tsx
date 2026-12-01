@@ -107,7 +107,7 @@ export function Welcome({ onBegin }: WelcomeProps) {
             {error}
           </p>
         )}
-        <p className="pt-1.5 text-center text-[10.5px] leading-relaxed text-muted/80">
+        <p className="pt-1.5 text-center text-[12px] leading-relaxed text-muted/80">
           {APP_TAGLINE} No account. No cloud library. Just yours.
         </p>
       </div>
@@ -125,11 +125,14 @@ export function Welcome({ onBegin }: WelcomeProps) {
                 <h3 className="text-[13px] font-semibold tracking-[-0.01em] text-cream">
                   {feature.title}
                 </h3>
-                <p className="mt-0.5 text-[11.5px] leading-relaxed text-muted">{feature.body}</p>
+                <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted">{feature.body}</p>
               </div>
             </div>
           )
         })}
+        <p className="pt-3 text-center text-[11px] leading-relaxed text-muted/70">
+          A memory aid, not a medical device. It does not diagnose or treat memory loss.
+        </p>
       </div>
     </div>
   )

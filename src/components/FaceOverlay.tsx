@@ -77,7 +77,7 @@ export function FaceOverlay({
                   {track.status === 'recognized' ? track.personName : 'New face'}
                 </span>
                 {track.status === 'recognized' && track.relationship && (
-                  <span className="hidden text-[10px] font-normal text-cream-dim/70 sm:inline">
+                  <span className="hidden text-[11.5px] font-normal text-cream-dim/70 sm:inline">
                     · {track.relationship}
                   </span>
                 )}

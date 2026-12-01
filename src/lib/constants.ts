@@ -15,8 +15,6 @@ export const NAV_TABS = [
 export const DEFAULT_SETTINGS = {
   onboarded: false,
   recognitionThreshold: 0.5,
-  autoEnroll: false,
-  sttLanguage: 'en',
 } as const
 
 export const FACE_MODELS = {
@@ -63,7 +61,6 @@ export const RELATIONSHIPS = [
 
 export const STT = {
   MAX_DURATION_MS: 5 * 60 * 1000,
-  LANG: 'en',
   MODELS: {
     WHISPER: '@cf/openai/whisper-large-v3-turbo',
     LLAMA: '@cf/meta/llama-3.1-8b-instruct-fp8-fast',
