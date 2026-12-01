@@ -2,9 +2,7 @@ import { chromium } from 'playwright'
 import { existsSync, mkdirSync } from 'node:fs'
 
 const base = process.env.BASE_URL || 'https://memorymirror-app.pages.dev'
-const audioPath =
-  process.env.FAKE_AUDIO ||
-  './scripts/fixtures/speech.wav'
+const audioPath = process.env.FAKE_AUDIO || 'scripts/fixtures/speech.wav'
 const outDir = '.screenshots'
 mkdirSync(outDir, { recursive: true })
 
