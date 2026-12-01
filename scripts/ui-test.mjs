@@ -1,0 +1,231 @@
+import { chromium } from 'playwright'
+import { existsSync, mkdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+
+const base = process.env.BASE_URL || 'http://127.0.0.1:5173'
+const outDir = '.screenshots'
+mkdirSync(outDir, { recursive: true })
+
+const fallbackChromium =
+  '/Users/anup/Library/Caches/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-mac-arm64/chrome-headless-shell'
+const executablePath =
+  process.env.CHROME_PATH || (existsSync(fallbackChromium) ? fallbackChromium : undefined)
+
+const browser = await chromium.launch({ executablePath })
+const context = await browser.newContext({
+  viewport: { width: 390, height: 844 },
+  deviceScaleFactor: 2,
+  isMobile: true,
+  hasTouch: true,
+  locale: 'en-GB',
+  acceptDownloads: true,
+})
+const page = await context.newPage()
+
+const errors = []
+page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+page.on('console', (message) => {
+  if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+})
+
+let failures = 0
+function check(condition, message) {
+  if (condition) {
+    console.log('ok -', message)
+  } else {
+    failures++
+    console.error('FAIL -', message)
+  }
+}
+
+async function shot(name) {
+  await page.screenshot({ path: `${outDir}/${name}.png` })
+}
+
+async function waitToastGone() {
+  await page
+    .locator('.toast')
+    .waitFor({ state: 'visible', timeout: 6000 })
+    .catch(() => {})
+  await page
+    .locator('.toast')
+    .waitFor({ state: 'detached', timeout: 7000 })
+    .catch(() => {})
+}
+
+async function nav(name) {
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name }).click()
+  await page.waitForTimeout(250)
+}
+
+try {
+  await page.goto(base, { waitUntil: 'networkidle' })
+  await page.getByRole('button', { name: /Explore with the demo library/i }).click()
+  await page.getByRole('heading', { name: /Let the mirror see/i }).waitFor()
+
+  // Moments and search.
+  await nav('Moments')
+  await page.locator('.memory-card').first().waitFor()
+  check((await page.locator('.memory-card').count()) === 8, 'demo timeline shows 8 moments')
+
+  await page.getByLabel('Search memories').fill('garden')
+  await page.waitForTimeout(300)
+  const gardenMatches = await page.locator('.memory-card').count()
+  check(gardenMatches >= 2, `search finds garden memories (${gardenMatches})`)
+  await page.getByRole('button', { name: 'Clear search' }).click()
+  await page.waitForTimeout(200)
+
+  await page.locator('.page-scroll .chip', { hasText: 'Notes' }).click()
+  await page.waitForTimeout(200)
+  const noteCount = await page.locator('.memory-card').count()
+  check(noteCount === 4, `Notes filter shows only notes (${noteCount})`)
+  await page.locator('.page-scroll .chip', { hasText: 'All' }).click()
+  await page.waitForFunction(() => document.querySelectorAll('.memory-card').length === 8)
+
+  // Open and close a memory.
+  await page.locator('.memory-card').first().click()
+  await page.locator('.sheet').waitFor()
+  check(await page.getByText('Worth keeping').first().isVisible(), 'memory sheet shows highlights')
+  await shot('20-memory-detail')
+  await page.getByRole('button', { name: 'Close' }).click()
+  await page.locator('.sheet').waitFor({ state: 'detached' })
+
+  // People and profiles.
+  await nav('People')
+  await page.locator('.person-card').first().waitFor()
+  check((await page.locator('.person-card').count()) === 4, 'demo people library shows 4 people')
+  await shot('21-people')
+
+  await page.getByLabel('Search people').fill('Margaret')
+  await page.waitForTimeout(250)
+  check((await page.locator('.person-card').count()) === 1, 'people search narrows to Margaret')
+  await page.locator('.person-card').first().click()
+  await page.getByRole('heading', { name: 'Margaret Chen' }).waitFor()
+  check(await page.getByText('2', { exact: true }).first().isVisible(), 'Margaret has 2 memories')
+  await shot('22-person')
+  await page.getByRole('button', { name: 'Back' }).click()
+  await page.getByLabel('Search people').fill('')
+
+  // Add, edit, delete a person.
+  await page.getByRole('button', { name: 'Add a person' }).click()
+  await page.getByLabel('Name').fill('Test Neighbour')
+  await page.getByLabel('Relationship').fill('Neighbour')
+  await page.getByLabel('A note about them').fill('Brings round the post.')
+  await page.getByRole('button', { name: 'Add this person' }).click()
+  await waitToastGone()
+  const peopleAfterAdd = await page.locator('.person-card').count()
+  check(peopleAfterAdd === 5, `new person appears in the circle (${peopleAfterAdd})`)
+
+  await page.getByLabel('Search people').fill('Test Neighbour')
+  await page.waitForTimeout(250)
+  await page.locator('.person-card').first().click()
+  await page.getByRole('button', { name: 'Edit Test Neighbour' }).click()
+  await page.getByLabel('A note about them').fill('Brings round the post and the milk.')
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await waitToastGone()
+  check(await page.getByText('Brings round the post and the milk.').isVisible(), 'person notes update')
+  await page.getByRole('button', { name: 'Edit Test Neighbour' }).click()
+  await page.getByRole('button', { name: 'Remove person' }).click()
+  await page.getByRole('button', { name: 'Remove', exact: true }).click()
+  await waitToastGone()
+  await page.getByLabel('Search people').fill('Test Neighbour')
+  await page.waitForTimeout(250)
+  check((await page.locator('.person-card').count()) === 0, 'deleted person leaves the circle')
+
+  // Attach a note to Margaret and see it on her profile.
+  await nav('Moments')
+  await page.getByRole('button', { name: 'Write a note' }).click()
+  await page.getByLabel(/What would you like to remember/).fill('She likes the blue chair by the window.')
+  await page.locator('.sheet .chip', { hasText: 'Margaret' }).click()
+  await page.getByRole('button', { name: 'Save note' }).click()
+  await waitToastGone()
+  check(await page.getByText('She likes the blue chair').first().isVisible(), 'new note appears on timeline')
+
+  await nav('People')
+  await page.getByLabel('Search people').fill('Margaret')
+  await page.waitForTimeout(250)
+  await page.locator('.person-card').first().click()
+  check(await page.getByText('She likes the blue chair by the window.').isVisible(), 'note is linked to Margaret')
+  check(await page.getByText('3', { exact: true }).first().isVisible(), 'Margaret now has 3 memories')
+  await page.getByText('She likes the blue chair by the window.').click()
+  await page.getByRole('button', { name: 'Remove this moment' }).click()
+  await page.getByRole('button', { name: 'Remove', exact: true }).click()
+  await waitToastGone()
+  await page.locator('.sheet').waitFor({ state: 'detached' }).catch(() => {})
+  const leftover = await page.locator('.memory-card', { hasText: 'She likes the blue chair' }).count()
+  check(leftover === 0, 'note is removed')
+  await page.getByRole('button', { name: 'Back' }).click()
+
+  // Settings, export, clear demo, restore.
+  await nav('Settings')
+  const aiStatus = page.getByText(/Quiet local mode|Connected to Cloudflare AI/)
+  await aiStatus.waitFor({ timeout: 10_000 })
+  const aiStatusText = (await aiStatus.textContent())?.trim()
+  check(Boolean(aiStatusText), `AI status is reported (${aiStatusText})`)
+  await page.getByRole('button', { name: 'Model details' }).click()
+  check(await page.getByText('whisper-large-v3-turbo').isVisible(), 'model details expand')
+  await page.getByRole('button', { name: 'Hide model details' }).click()
+
+  const downloadPromise = page
+    .waitForEvent('download', { timeout: 15_000 })
+    .catch(() => null)
+  await page.getByRole('button', { name: /Export a backup/ }).click()
+  const download = await downloadPromise
+  const downloadPath = download ? await download.path() : null
+  check(Boolean(downloadPath), 'backup downloads as a JSON file')
+  check(
+    Boolean(download && download.suggestedFilename().endsWith('.json')),
+    'backup filename ends in .json',
+  )
+
+  await waitToastGone()
+  await page.getByRole('button', { name: /Clear the demo library/ }).click()
+  await waitToastGone()
+  const stats = await page.locator('.card .grid .display').allTextContents()
+  check(stats[0] === '0' && stats[1] === '0', `demo library clears (people ${stats[0]}, memories ${stats[1]})`)
+
+  if (downloadPath) {
+    const restorePath = path.join(tmpdir(), 'memorymirror-e2e-backup.json')
+    const { copyFile } = await import('node:fs/promises')
+    await copyFile(downloadPath, restorePath)
+    await page.locator('input[type=file]').setInputFiles(restorePath)
+    await page.waitForTimeout(900)
+    const restored = await page.locator('.card .grid .display').allTextContents()
+    check(
+      restored[0] === '4' && restored[1] === '8',
+      `backup restores people and memories (people ${restored[0]}, memories ${restored[1]})`,
+    )
+  }
+
+  await shot('23-settings-restored')
+
+  // Erase everything and return to onboarding.
+  await page.getByRole('button', { name: 'Erase all data on this device' }).click()
+  await page.getByRole('button', { name: 'Erase', exact: true }).click()
+  await page.getByRole('heading', { name: /Keep the people you love/i }).waitFor({ timeout: 10_000 })
+  check(true, 'erasing all data returns to onboarding')
+  await shot('24-erased-welcome')
+
+  const overflow = await page.evaluate(() => ({
+    body: document.body.scrollWidth,
+    viewport: window.innerWidth,
+  }))
+  check(overflow.body === overflow.viewport, `no horizontal overflow (${overflow.body}/${overflow.viewport})`)
+} catch (error) {
+  failures++
+  console.error('Test aborted:', error)
+  await shot('29-ui-test-failure').catch(() => {})
+} finally {
+  if (errors.length) {
+    failures++
+    console.log('--- browser errors ---')
+    for (const error of errors) console.log(error)
+  } else {
+    console.log('no browser errors')
+  }
+  await browser.close()
+}
+
+console.log(failures === 0 ? '\nUI test passed.' : `\nUI test finished with ${failures} failure(s).`)
+process.exitCode = failures === 0 ? 0 : 1

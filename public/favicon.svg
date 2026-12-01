@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="MemoryMirror">
+  <defs>
+    <linearGradient id="g" x1="10" y1="8" x2="54" y2="58" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#77E6D1"/>
+      <stop offset="0.55" stop-color="#C9B8FF"/>
+      <stop offset="1" stop-color="#FF9D8A"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.35" cy="0.28" r="0.8">
+      <stop stop-color="#FFFFFF" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="18" fill="#070B14"/>
+  <circle cx="32" cy="31" r="20" fill="none" stroke="url(#g)" stroke-width="1.2" opacity="0.55"/>
+  <circle cx="32" cy="31" r="14" fill="url(#g)" opacity="0.13"/>
+  <path d="M32 17.5c6.4 0 11.5 5 11.5 11.3 0 7.7-11.5 17-11.5 17s-11.5-9.3-11.5-17C20.5 22.5 25.6 17.5 32 17.5Z" fill="url(#g)"/>
+  <path d="M32 17.5c6.4 0 11.5 5 11.5 11.3 0 7.7-11.5 17-11.5 17s-11.5-9.3-11.5-17C20.5 22.5 25.6 17.5 32 17.5Z" fill="url(#glow)"/>
+  <circle cx="32" cy="29" r="4.4" fill="#070B14" opacity="0.78"/>
+  <circle cx="30.6" cy="27.6" r="1.25" fill="#F7F0E4" opacity="0.85"/>
+</svg>
