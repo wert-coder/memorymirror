@@ -165,8 +165,8 @@ npm run test:pwa      # manifest, icons, service worker, offline boot
 npm run test:live     # Whisper + Llama against the deployed app
 ```
 
-`test:face` needs a synthetic face video; set `FACE_VIDEO` to its path. `test:live` uses macOS
-`say`-generated speech by default; set `FAKE_AUDIO` to any WAV file and `BASE_URL` to another
+`test:face` needs a synthetic face video; set `FACE_VIDEO` to its path. `test:live` uses the bundled
+`scripts/fixtures/speech.wav`; set `FAKE_AUDIO` to another WAV file and `BASE_URL` to another
 deployment. `test:pwa` expects a production preview on `http://127.0.0.1:4173`; run
 `npm run build && npx vite preview --port 4173` first, or set `BASE_URL`.
 
