@@ -7,6 +7,10 @@ export interface Person {
   name: string
   relationship: string
   notes: string
+  /** Gentle conversation starters, shown when this face is recognized. */
+  prompts?: string[]
+  /** When the person agreed that their face may be remembered here. */
+  consentAt?: number
   /** Optional avatar data URL. Face enrollment thumbnails are stored separately. */
   avatar?: string
   lastSeenAt: number
@@ -34,6 +38,9 @@ export interface MemoryHighlight {
 
 export interface Memory {
   id: string
+  /** Everyone who was part of this moment. */
+  personIds: string[]
+  /** The primary person, kept for older records and single-person views. */
   personId?: string
   type: MemoryType
   title: string
@@ -53,8 +60,6 @@ export interface AppSettings {
   id: 'app'
   onboarded: boolean
   recognitionThreshold: number
-  autoEnroll: boolean
-  sttLanguage: string
   createdAt: number
   updatedAt: number
 }

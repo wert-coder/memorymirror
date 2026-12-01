@@ -1,16 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import {
-  AudioLines,
-  Loader2,
-  Mic,
-  RotateCcw,
-  Sparkles,
-  Square,
-  Type,
-  X,
-} from 'lucide-react'
+import { Loader2, Mic, RotateCcw, Sparkles, Square, Type, X } from 'lucide-react'
 import { Sheet } from './Sheet'
-import { PersonPicker } from './PersonPicker'
+import { PeopleMultiPicker } from './PeopleMultiPicker'
 import { transcribeAudio } from '@/lib/ai/stt'
 import { extractMemory } from '@/lib/ai/llm'
 import { saveMemory } from '@/lib/memories'
@@ -28,26 +19,35 @@ interface RecordSheetProps {
   onSaved: (memory: Memory, note?: string) => void
 }
 
-interface BrowserSpeechRecognition extends EventTarget {
-  continuous: boolean
-  interimResults: boolean
-  lang: string
-  start(): void
-  stop(): void
-  abort(): void
-  onresult: ((event: SpeechRecognitionEvent) => void) | null
-  onerror: ((event: SpeechRecognitionErrorEvent) => void) | null
-  onend: (() => void) | null
-}
-
-type SpeechRecognitionCtor = new () => BrowserSpeechRecognition
-
-function getSpeechCtor(): SpeechRecognitionCtor | null {
-  const scope = window as unknown as {
-    SpeechRecognition?: SpeechRecognitionCtor
-    webkitSpeechRecognition?: SpeechRecognitionCtor
+/** A soft, audible cue so people nearby know when recording starts and stops. */
+function playCue(kind: 'start' | 'stop') {
+  try {
+    const Ctor =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    if (!Ctor) return
+    const context = new Ctor()
+    const oscillator = context.createOscillator()
+    const gain = context.createGain()
+    const now = context.currentTime
+    oscillator.type = 'sine'
+    oscillator.frequency.value = kind === 'start' ? 660 : 440
+    gain.gain.setValueAtTime(0.0001, now)
+    gain.gain.exponentialRampToValueAtTime(0.08, now + 0.02)
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18)
+    oscillator.connect(gain)
+    gain.connect(context.destination)
+    oscillator.start(now)
+    oscillator.stop(now + 0.2)
+    window.setTimeout(() => void context.close().catch(() => undefined), 450)
+  } catch {
+    // The cue is helpful, but recording still works without it.
   }
-  return scope.SpeechRecognition ?? scope.webkitSpeechRecognition ?? null
+  try {
+    navigator.vibrate?.(kind === 'start' ? [30, 40, 30] : 40)
+  } catch {
+    // Vibration is optional.
+  }
 }
 
 function pickMimeType(): string | undefined {
@@ -76,12 +76,13 @@ export function RecordSheet({
 }: RecordSheetProps) {
   const [step, setStep] = useState<Step>('idle')
   const [transcript, setTranscript] = useState('')
-  const [liveText, setLiveText] = useState('')
-  const [personId, setPersonId] = useState<string | undefined>(defaultPersonId)
+  const [personIds, setPersonIds] = useState<string[]>(
+    defaultPersonId ? [defaultPersonId] : [],
+  )
   const [duration, setDuration] = useState(0)
   const [level, setLevel] = useState(0)
   const [error, setError] = useState<string | null>(null)
-  const [speechSupported] = useState(() => Boolean(getSpeechCtor()))
+  const [consent, setConsent] = useState(false)
 
   const openRef = useRef(open)
   const recorderRef = useRef<MediaRecorder | null>(null)
@@ -90,10 +91,6 @@ export function RecordSheet({
   const audioContextRef = useRef<AudioContext | null>(null)
   const analyserTimerRef = useRef<number | undefined>(undefined)
   const durationTimerRef = useRef<number | undefined>(undefined)
-  const speechRef = useRef<BrowserSpeechRecognition | null>(null)
-  const wantsSpeechRef = useRef(false)
-  const liveFinalRef = useRef('')
-  const liveInterimRef = useRef('')
   const startTimeRef = useRef(0)
   const stoppingRef = useRef(false)
   const sessionRef = useRef(0)
@@ -112,18 +109,6 @@ export function RecordSheet({
     }
   }, [])
 
-  const stopSpeech = useCallback(() => {
-    wantsSpeechRef.current = false
-    if (speechRef.current) {
-      try {
-        speechRef.current.stop()
-      } catch {
-        // already stopped
-      }
-      speechRef.current = null
-    }
-  }, [])
-
   const stopStream = useCallback(() => {
     streamRef.current?.getTracks().forEach((track) => track.stop())
     streamRef.current = null
@@ -134,7 +119,6 @@ export function RecordSheet({
     window.clearInterval(durationTimerRef.current)
     durationTimerRef.current = undefined
     stopAnalyser()
-    stopSpeech()
     if (recorderRef.current && recorderRef.current.state !== 'inactive') {
       try {
         recorderRef.current.stop()
@@ -148,7 +132,7 @@ export function RecordSheet({
     stoppingRef.current = false
     setLevel(0)
     setDuration(0)
-  }, [stopAnalyser, stopSpeech, stopStream])
+  }, [stopAnalyser, stopStream])
 
   useEffect(() => {
     if (!open) {
@@ -157,67 +141,13 @@ export function RecordSheet({
     }
     setStep('idle')
     setTranscript('')
-    setLiveText('')
     setError(null)
-    setPersonId(defaultPersonId)
+    setPersonIds(defaultPersonId ? [defaultPersonId] : [])
     setDuration(0)
-    liveFinalRef.current = ''
-    liveInterimRef.current = ''
+    setConsent(false)
   }, [open, defaultPersonId, cleanup])
 
   useEffect(() => () => cleanup(), [cleanup])
-
-  const startSpeech = useCallback(() => {
-    const Ctor = getSpeechCtor()
-    if (!Ctor) return
-
-    const recognition = new Ctor()
-    recognition.continuous = true
-    recognition.interimResults = true
-    recognition.lang = STT.LANG
-    wantsSpeechRef.current = true
-
-    recognition.onresult = (event) => {
-      let finalText = ''
-      let interimText = ''
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const result = event.results[i]
-        const text = result[0]?.transcript ?? ''
-        if (result.isFinal) finalText += ` ${text}`
-        else interimText += ` ${text}`
-      }
-      if (finalText.trim()) {
-        liveFinalRef.current = `${liveFinalRef.current} ${finalText}`.trim()
-      }
-      liveInterimRef.current = interimText.trim()
-      setLiveText(`${liveFinalRef.current} ${liveInterimRef.current}`.trim())
-    }
-
-    recognition.onerror = (event) => {
-      if (event.error !== 'no-speech' && event.error !== 'aborted') {
-        console.warn('[record] live speech error', event.error)
-      }
-    }
-
-    recognition.onend = () => {
-      if (!wantsSpeechRef.current) return
-      window.setTimeout(() => {
-        if (!wantsSpeechRef.current) return
-        try {
-          recognition.start()
-        } catch {
-          // ignore restart races
-        }
-      }, 220)
-    }
-
-    try {
-      recognition.start()
-      speechRef.current = recognition
-    } catch {
-      // Web Speech may be unavailable despite the constructor existing.
-    }
-  }, [])
 
   const startAnalyser = useCallback((media: MediaStream) => {
     try {
@@ -257,10 +187,7 @@ export function RecordSheet({
     const session = ++sessionRef.current
     setError(null)
     setTranscript('')
-    setLiveText('')
     setDuration(0)
-    liveFinalRef.current = ''
-    liveInterimRef.current = ''
     setStep('starting')
 
     let media: MediaStream
@@ -328,7 +255,7 @@ export function RecordSheet({
     recorderRef.current = recorder
     startTimeRef.current = Date.now()
     startAnalyser(media)
-    startSpeech()
+    playCue('start')
 
     durationTimerRef.current = window.setInterval(() => {
       const elapsed = Date.now() - startTimeRef.current
@@ -338,7 +265,7 @@ export function RecordSheet({
       }
     }, 250)
     setStep('recording')
-  }, [startAnalyser, startSpeech, stopStream])
+  }, [startAnalyser, stopStream])
 
   const stopAndTranscribe = useCallback(async () => {
     if (stoppingRef.current) return
@@ -350,8 +277,8 @@ export function RecordSheet({
     stoppingRef.current = true
     window.clearInterval(durationTimerRef.current)
     durationTimerRef.current = undefined
-    stopSpeech()
     stopAnalyser()
+    playCue('stop')
     setStep('transcribing')
 
     const recorder = recorderRef.current
@@ -382,20 +309,14 @@ export function RecordSheet({
       setStep('review')
     } catch (err) {
       if (!openRef.current) return
-      const fallback = liveFinalRef.current.trim()
       const message = err instanceof Error ? err.message : 'Transcription failed.'
-      if (fallback) {
-        setTranscript(fallback)
-        setError(`${message} The live transcript was kept — please check it.`)
-      } else {
-        setTranscript('')
-        setError(`${message} You can type what you remember above.`)
-      }
+      setTranscript('')
+      setError(`${message} You can type what you remember instead.`)
       setStep('review')
     } finally {
       stoppingRef.current = false
     }
-  }, [stopAnalyser, stopSpeech, stopStream])
+  }, [stopAnalyser, stopStream])
 
   const stopAndTranscribeRef = useRef(stopAndTranscribe)
   useEffect(() => {
@@ -412,12 +333,13 @@ export function RecordSheet({
     if (!clean || step === 'saving') return
     setStep('saving')
     setError(null)
-    const person = people.find((item) => item.id === personId)
+    const selected = people.filter((item) => personIds.includes(item.id))
+    const names = selected.map((item) => item.name).join(', ')
 
     try {
-      const extraction = await extractMemory(clean, person?.name)
+      const extraction = await extractMemory(clean, names || undefined)
       const memory = await saveMemory({
-        personId,
+        personIds,
         type: 'conversation',
         title: extraction.data.title,
         summary: extraction.data.summary,
@@ -439,10 +361,9 @@ export function RecordSheet({
     setStep('review')
     setError(null)
     setTranscript('')
-    setLiveText('')
   }
 
-  const person = people.find((item) => item.id === personId)
+  const person = people.find((item) => item.id === personIds[0])
   const isBusy = step === 'transcribing' || step === 'saving'
 
   return (
@@ -481,30 +402,48 @@ export function RecordSheet({
     >
       {step === 'idle' && (
         <div>
-          <PersonPicker
+          <PeopleMultiPicker
             people={people}
-            value={personId}
-            onChange={(value) => setPersonId(value)}
+            value={personIds}
+            onChange={setPersonIds}
           />
 
-          <div className="flex flex-col items-center py-8">
+          <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl border border-line bg-white/[0.025] p-3.5">
+            <input
+              type="checkbox"
+              className="mt-0.5 h-4 w-4 accent-[#77e6d1]"
+              checked={consent}
+              onChange={(event) => setConsent(event.target.checked)}
+            />
+            <span className="text-[12px] leading-relaxed text-cream-dim">
+              Everyone here knows this may be recorded.
+              <span className="mt-0.5 block text-[12px] text-muted">
+                Ask before you tap. A chime sounds when recording starts and stops.
+              </span>
+            </span>
+          </label>
+
+          <div className="flex flex-col items-center py-7">
             <button
               type="button"
-              className="recorder-orb"
+              className="recorder-orb disabled:cursor-not-allowed disabled:opacity-40"
               onClick={() => void startRecording()}
+              disabled={!consent}
               aria-label="Start recording"
             >
               <Mic size={34} strokeWidth={1.7} className="recorder-orb-icon" />
             </button>
-            <p className="mt-4 text-[12.5px] text-cream-dim">Tap to start recording</p>
-            <p className="mt-1 text-[10.5px] text-muted">
+            <p className="mt-4 text-[12.5px] text-cream-dim">
+              {consent ? 'Tap to start recording' : 'Confirm above to start'}
+            </p>
+            <p className="mt-1 text-[12px] text-muted">
               Up to {STT.MAX_DURATION_MS / 60_000} minutes · saved on this device
             </p>
           </div>
 
           <div className="flex items-center gap-3">
             <div className="divider flex-1" />
-            <span className="text-[10px] uppercase tracking-[0.16em] text-muted">or</span>
+            <span className="text-[11.5px] uppercase tracking-[0.16em] text-muted">or</span>
             <div className="divider flex-1" />
           </div>
 
@@ -513,8 +452,9 @@ export function RecordSheet({
             Type it instead
           </button>
 
-          <p className="mt-5 text-center text-[10.5px] leading-relaxed text-muted">
-            Audio is sent only for transcription. Your memories and face data stay in this browser.
+          <p className="mt-5 text-center text-[12px] leading-relaxed text-muted">
+            Nothing records in the background. When you stop, the audio goes to Cloudflare to be
+            transcribed and is not saved there. Memories and face data stay in this browser.
           </p>
 
           {error && (
@@ -546,7 +486,7 @@ export function RecordSheet({
           <div className="display text-[56px] tabular-nums leading-none text-cream">
             {formatDuration(duration)}
           </div>
-          <div className="mt-2 flex items-center gap-2 text-[11px] font-medium text-coral">
+          <div className="mt-2 flex items-center gap-2 text-[12px] font-medium text-coral">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-coral" />
             Recording
           </div>
@@ -564,13 +504,12 @@ export function RecordSheet({
           </div>
 
           <div className="transcript-box mt-5 w-full text-center">
-            {liveText || (
-              <span className="text-muted">
-                {speechSupported
-                  ? 'Speak naturally. The words will appear here.'
-                  : 'Your recording will be transcribed when you stop.'}
-              </span>
-            )}
+            <span className="text-cream-dim">
+              Recording in the open. Stop when the conversation is done.
+            </span>
+            <span className="mt-1.5 block text-[12px] text-muted">
+              Audio is sent to Cloudflare only when you stop.
+            </span>
           </div>
 
           <button
@@ -608,10 +547,10 @@ export function RecordSheet({
 
       {step === 'review' && (
         <div>
-          <PersonPicker
+          <PeopleMultiPicker
             people={people}
-            value={personId}
-            onChange={(value) => setPersonId(value)}
+            value={personIds}
+            onChange={setPersonIds}
           />
 
           <div className="mt-4">
@@ -626,7 +565,7 @@ export function RecordSheet({
               placeholder="Type what you remember…"
               autoFocus
             />
-            <p className="mt-2 text-[10.5px] text-muted">
+            <p className="mt-2 text-[12px] text-muted">
               {transcript.trim().split(/\s+/).filter(Boolean).length} words · you can edit anything
               that was misheard
             </p>
@@ -671,13 +610,6 @@ export function RecordSheet({
               </button>
             </div>
           </div>
-        </div>
-      )}
-
-      {step === 'idle' && speechSupported && (
-        <div className="mt-4 flex items-center justify-center gap-1.5 text-[10px] text-muted/70">
-          <AudioLines size={12} />
-          Live caption preview is on
         </div>
       )}
     </Sheet>

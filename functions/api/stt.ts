@@ -5,6 +5,8 @@ import {
   json,
   MODELS,
   preflight,
+  rateLimit,
+  rejectForeignOrigin,
   toBase64,
   type Env,
 } from '../_shared'
@@ -18,6 +20,12 @@ interface WhisperOutput {
 export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
   if (request.method === 'OPTIONS') return preflight()
   if (request.method !== 'POST') return errorResponse('Method not allowed', 405)
+
+  const originError = rejectForeignOrigin(request)
+  if (originError) return originError
+
+  const limited = rateLimit(request, 'stt', 15, 10 * 60_000)
+  if (limited) return limited
 
   if (!canUseAI(env)) {
     return errorResponse(

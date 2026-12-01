@@ -2,20 +2,40 @@ import { getDB } from '@/lib/db'
 import { uid } from '@/lib/utils'
 import type { Memory, MemoryType } from '@/types'
 
+/** Older records only have `personId`; treat it as a one-person list. */
+export function memoryPersonIds(memory: Memory): string[] {
+  if (Array.isArray(memory.personIds) && memory.personIds.length > 0) {
+    return memory.personIds
+  }
+  return memory.personId ? [memory.personId] : []
+}
+
+function normalizeMemory(memory: Memory): Memory {
+  const personIds = memoryPersonIds(memory)
+  return {
+    ...memory,
+    personIds,
+    personId: personIds[0],
+  }
+}
+
 export async function listMemories(personId?: string): Promise<Memory[]> {
   const db = await getDB()
-  const memories = personId
-    ? await db.getAllFromIndex('memories', 'by-person', personId)
-    : await db.getAll('memories')
-  return memories.sort((a, b) => b.createdAt - a.createdAt)
+  const memories = (await db.getAll('memories')).map(normalizeMemory)
+  return memories
+    .filter((memory) => !personId || memory.personIds.includes(personId))
+    .sort((a, b) => b.createdAt - a.createdAt)
 }
 
 export async function getMemory(id: string): Promise<Memory | undefined> {
   const db = await getDB()
-  return db.get('memories', id)
+  const memory = await db.get('memories', id)
+  return memory ? normalizeMemory(memory) : undefined
 }
 
 export interface NewMemoryInput {
+  personIds?: string[]
+  /** Legacy single-person input. Merged into personIds. */
   personId?: string
   type: MemoryType
   title: string
@@ -30,9 +50,17 @@ export interface NewMemoryInput {
 export async function saveMemory(input: NewMemoryInput): Promise<Memory> {
   const db = await getDB()
   const now = Date.now()
+  const personIds = Array.from(
+    new Set(
+      (input.personIds ?? (input.personId ? [input.personId] : [])).filter(
+        (id): id is string => typeof id === 'string' && id.length > 0,
+      ),
+    ),
+  )
   const memory: Memory = {
     id: uid(),
-    personId: input.personId,
+    personIds,
+    personId: personIds[0],
     type: input.type,
     title: input.title.trim() || 'A moment',
     summary: input.summary.trim(),
@@ -54,9 +82,22 @@ export async function updateMemory(
   const db = await getDB()
   const existing = await db.get('memories', id)
   if (!existing) return undefined
+
+  const existingIds = memoryPersonIds(existing)
+  const patchIds = Array.isArray(patch.personIds)
+    ? patch.personIds
+    : patch.personId !== undefined
+      ? patch.personId
+        ? [patch.personId]
+        : []
+      : existingIds
+  const personIds = Array.from(new Set(patchIds.filter(Boolean)))
+
   const updated: Memory = {
     ...existing,
     ...patch,
+    personIds,
+    personId: personIds[0],
     id: existing.id,
     createdAt: existing.createdAt,
     updatedAt: Date.now(),

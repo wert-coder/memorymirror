@@ -104,7 +104,7 @@ export function EnrollmentSheet({ open, track, people, onClose, onSave }: Enroll
             }}
           />
           {existing && (
-            <p className="mt-2 text-[11.5px] leading-relaxed text-teal/80">
+            <p className="mt-2 text-[12.5px] leading-relaxed text-teal/80">
               You already know {existing.name}. This adds another view to help recognize them.
             </p>
           )}
