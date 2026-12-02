@@ -27,6 +27,8 @@ export interface FaceSample {
   personId: string
   /** SFace embedding, stored as number[] for IndexedDB friendliness. */
   embedding: number[]
+  /** Preprocessing version used to build the embedding. Older samples are refreshed from the thumbnail. */
+  embeddingVersion?: number
   /** 112×112 JPEG data URL of the aligned crop. */
   thumbnail: string
   createdAt: number
