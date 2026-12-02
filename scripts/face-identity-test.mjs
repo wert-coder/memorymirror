@@ -16,6 +16,9 @@ const faces = {
   mae: asDataUrl('mae-jemison.jpg'),
   guion: asDataUrl('guion-bluford.jpg'),
   sally: asDataUrl('sally-ride.jpg'),
+  ellison: asDataUrl('ellison-onizuka.jpg'),
+  kalpana: asDataUrl('kalpana-chawla.jpg'),
+  john: asDataUrl('john-herrington.jpg'),
 }
 
 const fallbackChromium =
@@ -83,12 +86,12 @@ async function expectName(name, { timeout = 25_000, absent = [] } = {}) {
   return text
 }
 
-async function expectUnknown() {
+async function expectUnknown(label = 'an unknown face') {
   await page.getByText('Someone new').waitFor({ timeout: 25_000 })
   const card = await page.locator('.presence-card').first().innerText()
-  check(!card.includes('Mae'), 'an unknown face is not mistaken for Mae')
-  check(!card.includes('Guion'), 'an unknown face is not mistaken for Guion')
-  check(card.includes('Someone new'), 'an unknown face offers to be remembered')
+  check(!card.includes('Mae'), `${label} is not mistaken for Mae`)
+  check(!card.includes('Guion'), `${label} is not mistaken for Guion`)
+  check(card.includes('Someone new'), `${label} offers to be remembered`)
 }
 
 async function enroll(name, relationship) {
@@ -220,7 +223,17 @@ try {
     await enroll('Mae', 'Friend')
 
     const rows = []
-    for (const scene of ['mae', 'mae-alt', 'guion', 'sally', 'mae-alt', 'mae']) {
+    for (const scene of [
+      'mae',
+      'mae-alt',
+      'guion',
+      'sally',
+      'ellison',
+      'kalpana',
+      'john',
+      'mae-alt',
+      'mae',
+    ]) {
       await clearScene()
       await setScene(scene)
       await page.waitForTimeout(6500)
@@ -267,6 +280,17 @@ try {
     'a third, unenrolled face is not swapped for a known person',
   )
   await shot('33-virtual-third-face')
+
+  for (const [scene, label] of [
+    ['ellison', 'Ellison Onizuka'],
+    ['kalpana', 'Kalpana Chawla'],
+    ['john', 'John Herrington'],
+  ]) {
+    await clearScene()
+    await setScene(scene)
+    await expectUnknown(label)
+  }
+  await shot('33b-virtual-more-unknown-faces')
 
   await clearScene()
   await setScene('mae')
