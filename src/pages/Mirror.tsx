@@ -325,7 +325,7 @@ export function Mirror({
                     className="text-[12px] text-muted underline decoration-muted/40 underline-offset-2 transition hover:text-cream-dim"
                     onClick={() => {
                       engine.dismiss(primary.id)
-                      showToast('Okay — I’ll ask again in a moment.')
+                      showToast('Okay — who is this?')
                     }}
                   >
                     Not them?

@@ -1,0 +1,327 @@
+import { chromium } from 'playwright'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const base = process.env.BASE_URL || 'http://127.0.0.1:5173'
+const outDir = '.screenshots'
+mkdirSync(outDir, { recursive: true })
+
+const here = path.dirname(fileURLToPath(import.meta.url))
+const faceFile = (name) => path.join(here, 'fixtures', 'faces', name)
+const asDataUrl = (name) =>
+  `data:image/jpeg;base64,${readFileSync(faceFile(name)).toString('base64')}`
+
+const faces = {
+  mae: asDataUrl('mae-jemison.jpg'),
+  guion: asDataUrl('guion-bluford.jpg'),
+  sally: asDataUrl('sally-ride.jpg'),
+}
+
+const fallbackChromium =
+  '~/Library/Caches/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-mac-arm64/chrome-headless-shell'
+const executablePath =
+  process.env.CHROME_PATH || (existsSync(fallbackChromium) ? fallbackChromium : undefined)
+
+const browser = await chromium.launch({ executablePath })
+const context = await browser.newContext({
+  viewport: { width: 390, height: 844 },
+  deviceScaleFactor: 2,
+  isMobile: true,
+  hasTouch: true,
+  locale: 'en-GB',
+})
+await context.grantPermissions(['camera'], { origin: base })
+const page = await context.newPage()
+
+const errors = []
+page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+page.on('console', (message) => {
+  if (message.type() !== 'error') return
+  const text = message.text()
+  // ONNX Runtime and MediaPipe are noisy on the console even when healthy.
+  if (
+    /onnxruntime|XNNPACK|OpenGL|GL Driver|FaceBlendshapesGraph|INFO:|Created TensorFlow/i.test(text)
+  ) {
+    return
+  }
+  errors.push(`console: ${text}`)
+})
+
+let failures = 0
+function check(condition, message) {
+  if (condition) console.log('ok -', message)
+  else {
+    failures++
+    console.error('FAIL -', message)
+  }
+}
+
+async function shot(name) {
+  await page.waitForTimeout(350)
+  await page.screenshot({ path: `${outDir}/${name}.png` })
+  console.log('saved', name)
+}
+
+async function setScene(scene) {
+  await page.evaluate((next) => window.__virtualCamera.setScene(next), scene)
+}
+
+/** Frames without a face so the tracker starts a new identity cleanly. */
+async function clearScene() {
+  await setScene('none')
+  await page.waitForTimeout(1600)
+}
+
+async function expectName(name, { timeout = 25_000, absent = [] } = {}) {
+  await page.locator('.presence-card').filter({ hasText: name }).waitFor({ timeout })
+  const text = await page.locator('.presence-card').first().innerText()
+  for (const other of absent) {
+    if (other !== name) check(!text.includes(other), `the card does not say ${other}`)
+  }
+  check(text.includes(name), `the mirror recognises ${name}`)
+  return text
+}
+
+async function expectUnknown() {
+  await page.getByText('Someone new').waitFor({ timeout: 25_000 })
+  const card = await page.locator('.presence-card').first().innerText()
+  check(!card.includes('Mae'), 'an unknown face is not mistaken for Mae')
+  check(!card.includes('Guion'), 'an unknown face is not mistaken for Guion')
+  check(card.includes('Someone new'), 'an unknown face offers to be remembered')
+}
+
+async function enroll(name, relationship) {
+  await page.locator('.presence-card').getByRole('button', { name: 'Remember', exact: true }).click()
+  await page.getByRole('heading', { name: 'Who is this?' }).waitFor()
+  await page.locator('#enroll-name').fill(name)
+  await page.locator('.sheet .chip', { hasText: relationship }).click()
+  await page.getByRole('button', { name: 'Remember this person' }).click()
+  await page.locator('.sheet').waitFor({ state: 'detached', timeout: 20_000 })
+  await page.getByText(`${name} is remembered.`).waitFor({ timeout: 20_000 })
+}
+
+try {
+  await page.addInitScript(
+    ({ faces }) => {
+      const WIDTH = 720
+      const HEIGHT = 1280
+      const canvas = document.createElement('canvas')
+      canvas.width = WIDTH
+      canvas.height = HEIGHT
+      const ctx = canvas.getContext('2d')
+      if (!ctx) throw new Error('The virtual camera needs a 2d canvas')
+
+      let scene = 'none'
+      let frame = 0
+      const loaded = {}
+      const ready = Promise.all(
+        Object.entries(faces).map(
+          ([key, src]) =>
+            new Promise((resolve) => {
+              const image = new Image()
+              image.onload = () => {
+                loaded[key] = image
+                resolve()
+              }
+              image.onerror = () => resolve()
+              image.src = src
+            }),
+        ),
+      )
+
+      function drawCover(image, x, y, width, height, offsetY = 0) {
+        const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight)
+        const drawWidth = image.naturalWidth * scale
+        const drawHeight = image.naturalHeight * scale
+        ctx.drawImage(
+          image,
+          x + (width - drawWidth) / 2,
+          y + (height - drawHeight) / 2 + offsetY,
+          drawWidth,
+          drawHeight,
+        )
+      }
+
+      function draw() {
+        frame++
+        ctx.fillStyle = '#1b2029'
+        ctx.fillRect(0, 0, WIDTH, HEIGHT)
+
+        const sway = Math.sin(frame / 34) * 4
+        if (scene === 'pair') {
+          // Two people at normal webcam distance, each in their own half.
+          const drawContained = (image, x) => {
+            const maxWidth = 320
+            const maxHeight = 820
+            const scale = Math.min(maxWidth / image.naturalWidth, maxHeight / image.naturalHeight)
+            const drawWidth = image.naturalWidth * scale
+            const drawHeight = image.naturalHeight * scale
+            ctx.drawImage(image, x + (maxWidth - drawWidth) / 2, 70, drawWidth, drawHeight)
+          }
+          if (loaded.mae) drawContained(loaded.mae, 20)
+          if (loaded.guion) drawContained(loaded.guion, 380)
+        } else if (scene === 'mae-alt' && loaded.mae) {
+          ctx.save()
+          ctx.translate(WIDTH / 2, HEIGHT / 2)
+          ctx.rotate(0.035)
+          ctx.translate(-WIDTH / 2, -HEIGHT / 2)
+          drawCover(loaded.mae, -18, -26, WIDTH * 1.08, HEIGHT * 1.08, sway)
+          ctx.restore()
+          ctx.fillStyle = 'rgba(255, 214, 170, 0.06)'
+          ctx.fillRect(0, 0, WIDTH, HEIGHT)
+        } else if (scene !== 'none' && loaded[scene]) {
+          drawCover(loaded[scene], 0, 0, WIDTH, HEIGHT, sway)
+        }
+
+        // A slight live exposure change keeps the canvas producing frames.
+        ctx.fillStyle = `rgba(255,255,255,${0.004 + Math.sin(frame / 20) * 0.003})`
+        ctx.fillRect(0, 0, WIDTH, HEIGHT)
+      }
+
+      const nativeGetUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
+      navigator.mediaDevices.getUserMedia = async (constraints) => {
+        if (constraints && constraints.video) {
+          await ready
+          draw()
+          return canvas.captureStream(15)
+        }
+        return nativeGetUserMedia(constraints)
+      }
+
+      window.__virtualCamera = {
+        setScene(next) {
+          scene = next
+          draw()
+        },
+      }
+
+      window.setInterval(draw, 1000 / 15)
+    },
+    { faces },
+  )
+
+  await page.goto(base, { waitUntil: 'networkidle' })
+  await page.getByRole('button', { name: /Explore with the demo library/i }).click()
+  await page.locator('video, h2:has-text("Let the mirror see")').first().waitFor({ timeout: 20_000 })
+  const initialStart = page.getByRole('button', { name: /Turn on the mirror/i })
+  if (await initialStart.isVisible().catch(() => false)) await initialStart.click()
+  await page.locator('video').waitFor({ timeout: 20_000 })
+  await page.waitForFunction(() => {
+    const video = document.querySelector('video')
+    return video instanceof HTMLVideoElement && video.videoWidth > 0
+  })
+  await page.getByText(/Mirror is awake/i).waitFor({ timeout: 30_000 })
+  console.log('virtual camera ready')
+
+  if (process.env.CALIBRATE) {
+    await setScene('mae')
+    await expectUnknown()
+    await enroll('Mae', 'Friend')
+
+    const rows = []
+    for (const scene of ['mae', 'mae-alt', 'guion', 'sally', 'mae-alt', 'mae']) {
+      await clearScene()
+      await setScene(scene)
+      await page.waitForTimeout(6500)
+      const log = await page.evaluate(() => window.__mirrorFaceDebug ?? [])
+      const last = log[log.length - 1]
+      const row = { scene, score: last?.score, margin: last?.margin, matched: last?.matched }
+      rows.push(row)
+      console.log('calibration', JSON.stringify(row))
+    }
+    const log = await page.evaluate(() => window.__mirrorFaceDebug ?? [])
+    writeFileSync('/tmp/mm-face-calibration.json', JSON.stringify(log, null, 2))
+    console.log('wrote /tmp/mm-face-calibration.json')
+    await browser.close()
+    process.exit(0)
+  }
+
+  await setScene('mae')
+  await expectUnknown()
+  await enroll('Mae', 'Friend')
+  await expectName('Mae')
+  await shot('30-virtual-mae')
+
+  await page.getByRole('button', { name: 'Not them?' }).click()
+  await page.getByText('Someone new').waitFor({ timeout: 5_000 })
+  check(
+    (await page.locator('.presence-card').first().innerText()).includes('Someone new'),
+    'a rejected match becomes a new face that can be enrolled',
+  )
+  await shot('30b-virtual-not-them')
+
+  await clearScene()
+  await setScene('guion')
+  await expectUnknown()
+  await shot('31-virtual-unknown')
+  await enroll('Guion', 'Friend')
+  await expectName('Guion')
+  await shot('32-virtual-guion')
+
+  await clearScene()
+  await setScene('sally')
+  await expectUnknown()
+  check(
+    !(await page.locator('.mirror-bottom').innerText()).includes('Mae'),
+    'a third, unenrolled face is not swapped for a known person',
+  )
+  await shot('33-virtual-third-face')
+
+  await clearScene()
+  await setScene('mae')
+  await expectName('Mae', { absent: ['Guion'] })
+  await shot('34-virtual-mae-again')
+
+  await clearScene()
+  await setScene('pair')
+  const hint = page.locator('.mirror-hint')
+  await page.getByText('2 familiar faces in view').waitFor({ timeout: 30_000 })
+  check(await hint.innerText().then((text) => text.includes('2 familiar faces in view')), 'the mirror counts both people')
+  const bottom = await page.locator('.mirror-bottom').innerText()
+  check(bottom.includes('Mae'), 'Mae appears in the two-person scene')
+  check(bottom.includes('Guion'), 'Guion appears in the two-person scene')
+  await shot('35-virtual-two-faces')
+
+  await page.reload({ waitUntil: 'networkidle' })
+  await setScene('mae')
+  const startButton = page.getByRole('button', { name: /Turn on the mirror/i })
+  if (await startButton.isVisible().catch(() => false)) await startButton.click()
+  await page.locator('video').waitFor({ timeout: 20_000 })
+  await page.waitForFunction(() => {
+    const video = document.querySelector('video')
+    return video instanceof HTMLVideoElement && video.videoWidth > 0
+  })
+  await expectName('Mae', { absent: ['Guion'] })
+  await shot('36-virtual-reload')
+
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'People' }).click()
+  await page.getByText('Mae', { exact: true }).first().waitFor()
+  await page.getByText('Guion', { exact: true }).first().waitFor()
+  check(true, 'both recognised people are saved in the circle')
+} catch (error) {
+  failures++
+  console.error(error)
+  const debug = await page
+    .evaluate(() => window.__mirrorFaceDebug ?? [])
+    .catch(() => [])
+  if (debug.length) {
+    console.log('--- recognition scores ---')
+    for (const entry of debug.slice(-25)) console.log(JSON.stringify(entry))
+  }
+  await shot('99-virtual-face-failure').catch(() => {})
+} finally {
+  if (errors.length) {
+    console.log('--- browser errors ---')
+    for (const error of errors) console.log(error)
+    failures += errors.length
+  }
+  await browser.close()
+}
+
+if (failures > 0) {
+  console.error(`\nFace identity test finished with ${failures} failure(s).`)
+  process.exitCode = 1
+} else {
+  console.log('\nFace identity test passed.')
+}

@@ -115,8 +115,9 @@ MemoryMirror is designed around the people in front of the wearer, not only the 
 1. **Detect.** FaceLandmarker runs in `VIDEO` mode and returns 478 landmarks per face.
 2. **Align.** Eye centres, nose, and mouth corners are used for a 5-point similarity transform onto
    the 112 × 112 SFace template.
-3. **Embed.** The aligned crop is converted to RGB `[0, 1]` NCHW and run through the int8 SFace
-   model, producing a 128-d L2-normalised embedding.
+3. **Embed.** The aligned crop is converted to RGB 0–255 NCHW and run through the int8 SFace model,
+   producing a 128-d L2-normalised embedding. The 0–255 scale matches OpenCV's SFace preprocessing;
+   using 0–1 compresses the embedding space and makes different faces look far too similar.
 4. **Match.** Cosine similarity is compared with every enrolled sample. A match must clear both the
    configurable threshold (default `0.50`) and a margin over the runner-up, so two similar faces are
    never confidently swapped.
@@ -200,14 +201,22 @@ server first for the local suites.
 npm run test:visual   # screenshots and layout checks
 npm run test:ui       # consent gate, multi-person moments, people, notes, search, backup, erase
 npm run test:face     # fake-camera enrolment and recognition across reload
+npm run test:faces    # virtual camera, three real portraits, false-match and multi-face checks
 npm run test:pwa      # manifest, icons, service worker, offline boot
 npm run test:live     # Whisper + Llama against the deployed app
 ```
 
-`test:face` needs a synthetic face video; set `FACE_VIDEO` to its path. `test:live` uses the bundled
-`scripts/fixtures/speech.wav`; set `FAKE_AUDIO` to another WAV file and `BASE_URL` to another
-deployment. `test:pwa` expects a production preview on `http://127.0.0.1:4173`; run
-`npm run build && npx vite preview --port 4173` first, or set `BASE_URL`.
+`test:face` needs a synthetic face video; set `FACE_VIDEO` to its path. `test:faces` needs no camera
+and no video file: it replaces `getUserMedia` with a canvas, enrols two identities, checks that a
+third is not mistaken for them, verifies two faces are recognised at once, and checks the result
+survives a reload. Its three portraits are public-domain NASA images, credited in
+`scripts/fixtures/faces/README.md`. Set `CALIBRATE=1` with `test:faces` to print the similarity
+scores for the same person and for impostors; this is how the recognition threshold is tuned.
+
+`test:live` uses the bundled `scripts/fixtures/speech.wav`; set `FAKE_AUDIO` to another WAV file and
+`BASE_URL` to another deployment. `test:pwa` expects a production preview on
+`http://127.0.0.1:4173`; run `npm run build && npx vite preview --port 4173` first, or set
+`BASE_URL`.
 
 ---
 

@@ -62,7 +62,7 @@ export function isFaceRecognizerReady(): boolean {
   return ready && session !== null
 }
 
-/** SFace preprocessing: RGB, scaled to [0,1], NCHW. */
+/** SFace preprocessing: RGB in 0–255, NCHW (matches OpenCV's blobFromImage scale of 1). */
 export async function embedFace(imageData: ImageData): Promise<Float32Array | null> {
   if (!ready || !session || !ort) return null
 
@@ -74,9 +74,9 @@ export async function embedFace(imageData: ImageData): Promise<Float32Array | nu
 
     for (let i = 0; i < plane; i++) {
       const p = i * 4
-      data[i] = pixels[p] / 255
-      data[plane + i] = pixels[p + 1] / 255
-      data[plane * 2 + i] = pixels[p + 2] / 255
+      data[i] = pixels[p]
+      data[plane + i] = pixels[p + 1]
+      data[plane * 2 + i] = pixels[p + 2]
     }
 
     const tensor = new ort.Tensor('float32', data, [1, 3, size, size])
