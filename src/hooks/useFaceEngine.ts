@@ -32,6 +32,7 @@ interface InternalTrack {
   confidence?: number
   thumbnail?: string
   dismissed: boolean
+  rejectedPersonId?: string
   lastEmbedding?: Float32Array
 }
 
@@ -175,7 +176,10 @@ export function useFaceEngine({
           thresholdRef.current,
           FACE_MODELS.MIN_MARGIN,
         )
-        const person = result.personId ? peopleRef.current.get(result.personId) : undefined
+        const matched = result.personId ? peopleRef.current.get(result.personId) : undefined
+        // A rejected match stays unknown while this face is in view, but the
+        // person can still be enrolled from the "Someone new" card.
+        const person = matched?.id === track.rejectedPersonId ? undefined : matched
 
         if (person) {
           track.status = 'recognized'
@@ -191,6 +195,23 @@ export function useFaceEngine({
           track.personName = undefined
           track.relationship = undefined
           track.confidence = result.score
+        }
+
+        if (import.meta.env.DEV) {
+          // Development-only calibration log; stripped from production builds.
+          const debugWindow = window as Window & {
+            __mirrorFaceDebug?: Array<Record<string, unknown>>
+          }
+          const log = (debugWindow.__mirrorFaceDebug ??= [])
+          log.push({
+            at: Date.now(),
+            trackId: track.id,
+            score: Number(result.score.toFixed(4)),
+            margin: Number(result.margin.toFixed(4)),
+            matched: person?.name ?? null,
+            threshold: thresholdRef.current,
+          })
+          if (log.length > 200) log.shift()
         }
       } finally {
         track.recognizing = false
@@ -351,6 +372,7 @@ export function useFaceEngine({
       track.confidence = 1
       track.thumbnail = thumbnail
       track.dismissed = false
+      track.rejectedPersonId = undefined
       setTracks(makeSnapshot())
       return person
     },
@@ -359,7 +381,21 @@ export function useFaceEngine({
 
   const dismiss = useCallback((trackId: number) => {
     const track = tracksRef.current.get(trackId)
-    if (track) track.dismissed = true
+    if (!track) return
+
+    if (track.status === 'recognized') {
+      // "Not them?" is a correction, not a request to hide the face. Keep the
+      // face visible as someone new so it can be enrolled under the right name.
+      track.rejectedPersonId = track.personId
+      track.status = 'unknown'
+      track.personId = undefined
+      track.personName = undefined
+      track.relationship = undefined
+      track.confidence = undefined
+      track.dismissed = false
+    } else {
+      track.dismissed = true
+    }
     setTracks(makeSnapshot())
   }, [makeSnapshot])
 

@@ -14,6 +14,7 @@
     "test:visual": "node scripts/visual-test.mjs",
     "test:ui": "node scripts/ui-test.mjs",
     "test:face": "node scripts/face-test.mjs",
+    "test:faces": "node scripts/face-identity-test.mjs",
     "test:live": "node scripts/live-test.mjs",
     "test:pwa": "node scripts/pwa-test.mjs",
     "icons": "node scripts/make-icons.mjs",

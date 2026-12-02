@@ -36,3 +36,9 @@ runtime is fetched from jsDelivr and cached by the service worker.
 - This project is not affiliated with Google, OpenCV, ONNX Runtime, Cloudflare, or any glasses
   hardware vendor.
 - MemoryMirror is a memory aid, not a medical device.
+
+## Test fixtures
+
+The public-domain NASA portraits in `scripts/fixtures/faces/` are used only by the automated face
+tests. They are not part of the built application. Sources and licence details are in that folder's
+`README.md`.
