@@ -16,6 +16,9 @@ const faces = {
   mae: asDataUrl('synthetic-01.jpg'),
   guion: asDataUrl('synthetic-02.jpg'),
   sally: asDataUrl('synthetic-03.jpg'),
+  ellison: asDataUrl('synthetic-05.jpg'),
+  kalpana: asDataUrl('synthetic-04.jpg'),
+  john: asDataUrl('synthetic-06.jpg'),
 }
 
 const fallbackChromium =
@@ -83,12 +86,12 @@ async function expectName(name, { timeout = 25_000, absent = [] } = {}) {
   return text
 }
 
-async function expectUnknown() {
+async function expectUnknown(label = 'an unknown face') {
   await page.getByText('Someone new').waitFor({ timeout: 25_000 })
   const card = await page.locator('.presence-card').first().innerText()
-  check(!card.includes('Synthetic One'), 'an unknown face is not mistaken for Synthetic One')
-  check(!card.includes('Synthetic Two'), 'an unknown face is not mistaken for Synthetic Two')
-  check(card.includes('Someone new'), 'an unknown face offers to be remembered')
+  check(!card.includes('Synthetic One'), `${label} is not mistaken for Synthetic One`)
+  check(!card.includes('Synthetic Two'), `${label} is not mistaken for Synthetic Two`)
+  check(card.includes('Someone new'), `${label} offers to be remembered`)
 }
 
 async function enroll(name, relationship) {
@@ -220,7 +223,17 @@ try {
     await enroll('Synthetic One', 'Friend')
 
     const rows = []
-    for (const scene of ['mae', 'mae-alt', 'guion', 'sally', 'mae-alt', 'mae']) {
+    for (const scene of [
+      'mae',
+      'mae-alt',
+      'guion',
+      'sally',
+      'ellison',
+      'kalpana',
+      'john',
+      'mae-alt',
+      'mae',
+    ]) {
       await clearScene()
       await setScene(scene)
       await page.waitForTimeout(6500)
@@ -267,6 +280,17 @@ try {
     'a third, unenrolled face is not swapped for a known person',
   )
   await shot('33-virtual-third-face')
+
+  for (const [scene, label] of [
+    ['ellison', 'Synthetic Five'],
+    ['kalpana', 'Synthetic Four'],
+    ['john', 'Synthetic Six'],
+  ]) {
+    await clearScene()
+    await setScene(scene)
+    await expectUnknown(label)
+  }
+  await shot('33b-virtual-more-unknown-faces')
 
   await clearScene()
   await setScene('mae')

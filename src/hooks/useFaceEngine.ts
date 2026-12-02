@@ -12,6 +12,7 @@ import {
   initFaceRecognizer,
   isFaceRecognizerReady,
 } from '@/lib/face/recognizer'
+import { migrateFaceEmbeddings } from '@/lib/face/migrate'
 import { isSameFace } from '@/lib/face/tracking'
 import { addFace, listEnrolledFaces, type EnrolledFace } from '@/lib/faces'
 import { createPerson, listPeople, touchPerson, updatePerson } from '@/lib/people'
@@ -94,6 +95,18 @@ export function useFaceEngine({
   useEffect(() => {
     void refreshGallery()
   }, [refreshGallery])
+
+  // Bring face samples created by older builds into the current embedding space.
+  useEffect(() => {
+    if (recognizerState !== 'ready') return
+    let cancelled = false
+    void migrateFaceEmbeddings().then((updated) => {
+      if (!cancelled && updated > 0) void refreshGallery()
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [recognizerState, refreshGallery])
 
   // Start both models when the camera is live.
   useEffect(() => {

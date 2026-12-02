@@ -1,5 +1,6 @@
 export const APP_NAME = 'MemoryMirror'
 export const APP_VERSION = __APP_VERSION__
+export const BUILD_ID = __BUILD_ID__
 export const APP_TAGLINE = 'Keep the people you love close.'
 
 export const DB_NAME = 'memorymirror'
@@ -16,6 +17,12 @@ export const DEFAULT_SETTINGS = {
   onboarded: false,
   recognitionThreshold: 0.5,
 } as const
+
+/**
+ * Bump whenever SFace preprocessing or the model changes. Existing face
+ * samples are re-embedded from their stored aligned thumbnails on next use.
+ */
+export const FACE_EMBEDDING_VERSION = 2
 
 export const FACE_MODELS = {
   /** MediaPipe FaceLandmarker — 478 landmarks + face detection. Served locally. */

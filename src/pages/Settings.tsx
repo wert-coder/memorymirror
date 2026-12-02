@@ -24,7 +24,7 @@ import { clearAllData } from '@/lib/db'
 import { clearDemoContent, hasDemoContent, seedDemoData } from '@/lib/demo'
 import { listFaces } from '@/lib/faces'
 import { checkAIHealth } from '@/lib/ai/llm'
-import { APP_VERSION, DEFAULT_SETTINGS, STT } from '@/lib/constants'
+import { APP_VERSION, BUILD_ID, DEFAULT_SETTINGS, STT } from '@/lib/constants'
 import { saveSettings } from '@/lib/settings'
 import type { AppSettings, HealthResponse, Memory, Person } from '@/types'
 
@@ -165,7 +165,10 @@ export function Settings({
             <div className="eyebrow mb-1.5">Your space</div>
             <h1 className="display text-[30px] leading-none text-cream">Settings</h1>
           </div>
-          <span className="rounded-full border border-line px-2.5 py-1 text-[11.5px] font-medium tabular-nums text-muted">
+          <span
+            className="rounded-full border border-line px-2.5 py-1 text-[11.5px] font-medium tabular-nums text-muted"
+            title={`Build ${BUILD_ID}`}
+          >
             v{APP_VERSION}
           </span>
         </div>
@@ -485,7 +488,7 @@ export function Settings({
               A quiet companion, built for the people you love.
             </p>
             <p className="mt-2 text-[11px] text-muted/60">
-              v{APP_VERSION} · local-first · no account
+              v{APP_VERSION} · build {BUILD_ID} · local-first · no account
             </p>
             <p className="mx-auto mt-3 max-w-[300px] text-[11px] leading-relaxed text-muted/60">
               A memory aid, not a medical device. It does not diagnose or treat memory loss.
