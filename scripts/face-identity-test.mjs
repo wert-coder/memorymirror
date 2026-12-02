@@ -104,6 +104,20 @@ async function enroll(name, relationship) {
   await page.getByText(`${name} is remembered.`).waitFor({ timeout: 20_000 })
 }
 
+async function waitForMirror() {
+  const startButton = page.getByRole('button', { name: /Turn on the mirror/i })
+  if (await startButton.isVisible().catch(() => false)) {
+    await startButton.click({ timeout: 3_000 }).catch(() => undefined)
+  }
+  await page.locator('video').waitFor({ timeout: 20_000 })
+  await page.waitForFunction(() => {
+    const video = document.querySelector('video')
+    return video instanceof HTMLVideoElement && video.videoWidth > 0
+  })
+  // First use downloads the MediaPipe WASM runtime; allow for a slow network.
+  await page.getByText(/Mirror is awake/i).waitFor({ timeout: 90_000 })
+}
+
 try {
   await page.addInitScript(
     ({ faces }) => {
@@ -207,14 +221,7 @@ try {
   await page.goto(base, { waitUntil: 'networkidle' })
   await page.getByRole('button', { name: /Explore with the demo library/i }).click()
   await page.locator('video, h2:has-text("Let the mirror see")').first().waitFor({ timeout: 20_000 })
-  const initialStart = page.getByRole('button', { name: /Turn on the mirror/i })
-  if (await initialStart.isVisible().catch(() => false)) await initialStart.click()
-  await page.locator('video').waitFor({ timeout: 20_000 })
-  await page.waitForFunction(() => {
-    const video = document.querySelector('video')
-    return video instanceof HTMLVideoElement && video.videoWidth > 0
-  })
-  await page.getByText(/Mirror is awake/i).waitFor({ timeout: 30_000 })
+  await waitForMirror()
   console.log('virtual camera ready')
 
   if (process.env.CALIBRATE) {
@@ -255,6 +262,64 @@ try {
   await enroll('Mae', 'Friend')
   await expectName('Mae')
   await shot('30-virtual-mae')
+
+  // Pretend this sample came from the old 0–1 preprocessing build. The
+  // thumbnail is enough to rebuild it in the corrected embedding space.
+  await page.evaluate(async () => {
+    const open = indexedDB.open('memorymirror')
+    const db = await new Promise((resolve, reject) => {
+      open.onsuccess = () => resolve(open.result)
+      open.onerror = () => reject(open.error)
+    })
+    const tx = db.transaction('faces', 'readwrite')
+    const store = tx.objectStore('faces')
+    const getAll = store.getAll()
+    const faces = await new Promise((resolve, reject) => {
+      getAll.onsuccess = () => resolve(getAll.result)
+      getAll.onerror = () => reject(getAll.error)
+    })
+    for (const face of faces) {
+      const request = store.put({
+        ...face,
+        embedding: face.embedding.map(() => 0),
+        embeddingVersion: undefined,
+      })
+      await new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(undefined)
+        request.onerror = () => reject(request.error)
+      })
+    }
+    await new Promise((resolve, reject) => {
+      tx.oncomplete = () => resolve(undefined)
+      tx.onerror = () => reject(tx.error)
+    })
+    db.close()
+  })
+  await page.reload({ waitUntil: 'networkidle' })
+  await waitForMirror()
+  await setScene('mae')
+  await expectName('Mae')
+  const migrated = await page.evaluate(async () => {
+    const open = indexedDB.open('memorymirror')
+    const db = await new Promise((resolve, reject) => {
+      open.onsuccess = () => resolve(open.result)
+      open.onerror = () => reject(open.error)
+    })
+    const getAll = db.transaction('faces').objectStore('faces').getAll()
+    const faces = await new Promise((resolve, reject) => {
+      getAll.onsuccess = () => resolve(getAll.result)
+      getAll.onerror = () => reject(getAll.error)
+    })
+    db.close()
+    return faces.map((face) => ({
+      version: face.embeddingVersion,
+      nonzero: face.embedding.some((value) => value !== 0),
+    }))
+  })
+  check(
+    migrated.length > 0 && migrated.every((face) => face.version >= 2 && face.nonzero),
+    'a face sample from the old build is rebuilt from its thumbnail',
+  )
 
   await page.getByRole('button', { name: 'Not them?' }).click()
   await page.getByText('Someone new').waitFor({ timeout: 5_000 })
@@ -309,13 +374,7 @@ try {
 
   await page.reload({ waitUntil: 'networkidle' })
   await setScene('mae')
-  const startButton = page.getByRole('button', { name: /Turn on the mirror/i })
-  if (await startButton.isVisible().catch(() => false)) await startButton.click()
-  await page.locator('video').waitFor({ timeout: 20_000 })
-  await page.waitForFunction(() => {
-    const video = document.querySelector('video')
-    return video instanceof HTMLVideoElement && video.videoWidth > 0
-  })
+  await waitForMirror()
   await expectName('Mae', { absent: ['Guion'] })
   await shot('36-virtual-reload')
 
