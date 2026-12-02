@@ -210,8 +210,9 @@ npm run test:live     # Whisper + Llama against the deployed app
 
 `test:face` needs a synthetic face video; set `FACE_VIDEO` to its path. `test:faces` needs no camera
 and no video file: it replaces `getUserMedia` with a canvas, enrols two identities, checks that four
-other faces are not mistaken for them, verifies two faces are recognised at once, and checks the
-result survives a reload. Its six portraits are public-domain NASA images, credited in
+other faces are not mistaken for them, verifies two faces are recognised at once, checks the result
+survives a reload, and confirms a sample from the old preprocessing build is rebuilt in place. Its
+six portraits are public-domain NASA images, credited in
 `scripts/fixtures/faces/README.md`. Set `CALIBRATE=1` with `test:faces` to print the similarity
 scores for the same person and for impostors; this is how the recognition threshold is tuned.
 
