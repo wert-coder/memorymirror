@@ -60,7 +60,7 @@ try {
     .waitFor({ timeout: 20_000 })
   const startButton = page.getByRole('button', { name: /Turn on the mirror/i })
   if (await startButton.isVisible().catch(() => false)) {
-    await startButton.click()
+    await startButton.click({ timeout: 3_000 }).catch(() => undefined)
   }
 
   const video = page.locator('video')
