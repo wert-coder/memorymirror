@@ -28,7 +28,7 @@ export function useCamera(): UseCameraResult {
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user')
   const [hasMultipleCameras, setHasMultipleCameras] = useState(false)
   const startingRef = useRef(false)
-  const autoStartedRef = useRef(false)
+  const requestRef = useRef(0)
 
   const setVideoElement = useCallback((element: HTMLVideoElement | null) => {
     videoRef.current = element
@@ -41,20 +41,29 @@ export function useCamera(): UseCameraResult {
     }
   }, [])
 
-  const stop = useCallback(() => {
+  const stopTracks = useCallback(() => {
     streamRef.current?.getTracks().forEach((track) => track.stop())
     streamRef.current = null
     setStream(null)
     if (videoRef.current) videoRef.current.srcObject = null
   }, [])
 
+  const stop = useCallback(() => {
+    // Invalidate any getUserMedia call that is still pending. Without this, a
+    // stream resolving after the mirror closes would keep the camera on.
+    requestRef.current++
+    startingRef.current = false
+    stopTracks()
+  }, [stopTracks])
+
   const startWith = useCallback(
     async (mode: 'user' | 'environment') => {
       if (startingRef.current) return
       startingRef.current = true
+      const request = ++requestRef.current
       setPermission('requesting')
       setError(null)
-      stop()
+      stopTracks()
 
       if (!navigator.mediaDevices?.getUserMedia) {
         setPermission('error')
@@ -73,6 +82,10 @@ export function useCamera(): UseCameraResult {
             frameRate: { ideal: 24, max: 30 },
           },
         })
+        if (request !== requestRef.current) {
+          media.getTracks().forEach((track) => track.stop())
+          return
+        }
         streamRef.current = media
         setStream(media)
         setPermission('granted')
@@ -94,14 +107,15 @@ export function useCamera(): UseCameraResult {
           setHasMultipleCameras(false)
         }
       } catch (err) {
+        if (request !== requestRef.current) return
         const name = err instanceof DOMException ? err.name : ''
         setPermission(name === 'NotAllowedError' ? 'denied' : 'error')
         setError(CAMERA_ERRORS[name] ?? 'Could not start the camera. Please try again.')
       } finally {
-        startingRef.current = false
+        if (request === requestRef.current) startingRef.current = false
       }
     },
-    [stop],
+    [stopTracks],
   )
 
   const start = useCallback(async () => startWith(facingMode), [facingMode, startWith])
@@ -113,16 +127,19 @@ export function useCamera(): UseCameraResult {
     await startWith(next)
   }, [facingMode, startWith])
 
-  // If permission was already granted, start silently once on mount.
+  // If permission was already granted, start silently on mount. The cleanup
+  // cancels a pending permission check if this mount was discarded (StrictMode).
   useEffect(() => {
-    if (autoStartedRef.current) return
-    autoStartedRef.current = true
+    let cancelled = false
     navigator.permissions
       ?.query({ name: 'camera' as PermissionName })
       .then((result) => {
-        if (result.state === 'granted') void startWith('user')
+        if (!cancelled && result.state === 'granted') void startWith('user')
       })
       .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
   }, [startWith])
 
   useEffect(() => stop, [stop])
