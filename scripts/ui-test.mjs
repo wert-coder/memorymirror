@@ -12,7 +12,10 @@ const fallbackChromium =
 const executablePath =
   process.env.CHROME_PATH || (existsSync(fallbackChromium) ? fallbackChromium : undefined)
 
-const browser = await chromium.launch({ executablePath })
+const browser = await chromium.launch({
+  executablePath,
+  args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+})
 const context = await browser.newContext({
   viewport: { width: 390, height: 844 },
   deviceScaleFactor: 2,
@@ -22,6 +25,24 @@ const context = await browser.newContext({
   acceptDownloads: true,
 })
 const page = await context.newPage()
+
+// Delay the camera so the test can leave the mirror while permission is
+// still resolving, then confirm the stream is not left running.
+await page.addInitScript(() => {
+  const mediaDevices = navigator.mediaDevices
+  if (!mediaDevices?.getUserMedia) return
+  const original = mediaDevices.getUserMedia.bind(mediaDevices)
+  const streams = []
+  window.__mmCameraStreams = streams
+  window.__mmGetUserMediaCalls = 0
+  mediaDevices.getUserMedia = async (constraints) => {
+    window.__mmGetUserMediaCalls++
+    await new Promise((resolve) => setTimeout(resolve, 1200))
+    const stream = await original(constraints)
+    streams.push(stream)
+    return stream
+  }
+})
 
 const errors = []
 page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
@@ -191,6 +212,34 @@ try {
     await page.getByText(/not a medical device/).isVisible(),
     'settings include the medical disclaimer',
   )
+
+  // Leaving the mirror while the camera is still opening must release the
+  // stream once it resolves, rather than leaving the camera on in the background.
+  await context.grantPermissions(['camera'], { origin: base })
+  await nav('Mirror')
+  const cameraButton = page.getByRole('button', { name: 'Turn on the mirror' })
+  if (await cameraButton.isVisible().catch(() => false)) {
+    await cameraButton.click({ timeout: 3_000 }).catch(() => undefined)
+  }
+  await page.waitForFunction(() => window.__mmGetUserMediaCalls > 0, null, { timeout: 5000 })
+  await nav('Moments')
+  await page.waitForTimeout(1800)
+  const camera = await page.evaluate(() => {
+    const streams = window.__mmCameraStreams ?? []
+    return {
+      streams: streams.length,
+      liveTracks: streams.reduce(
+        (count, stream) =>
+          count + stream.getTracks().filter((track) => track.readyState === 'live').length,
+        0,
+      ),
+    }
+  })
+  check(
+    camera.streams > 0 && camera.liveTracks === 0,
+    `leaving the mirror stops a pending camera (${camera.streams} stream, ${camera.liveTracks} live tracks)`,
+  )
+  await nav('Settings')
 
   const downloadPromise = page
     .waitForEvent('download', { timeout: 15_000 })
