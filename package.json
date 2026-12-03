@@ -1,7 +1,7 @@
 {
   "name": "memorymirror",
   "private": true,
-  "version": "2.0.1",
+  "version": "2.0.2",
   "type": "module",
   "description": "A calm, privacy-first memory companion for the people you love.",
   "license": "MIT",
@@ -15,6 +15,7 @@
     "test:ui": "node scripts/ui-test.mjs",
     "test:face": "node scripts/face-test.mjs",
     "test:faces": "node scripts/face-identity-test.mjs",
+    "test:record": "node scripts/record-test.mjs",
     "test:live": "node scripts/live-test.mjs",
     "test:pwa": "node scripts/pwa-test.mjs",
     "icons": "node scripts/make-icons.mjs",
