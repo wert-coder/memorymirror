@@ -17,7 +17,7 @@ export async function initFaceLandmarker(): Promise<boolean> {
   if (ready) return true
   if (initPromise) return initPromise
 
-  initPromise = (async () => {
+  const attempt = (async () => {
     try {
       const vision = await import('@mediapipe/tasks-vision')
       const fileset = await vision.FilesetResolver.forVisionTasks(FACE_MODELS.MEDIAPIPE_WASM)
@@ -48,11 +48,15 @@ export async function initFaceLandmarker(): Promise<boolean> {
       console.error('[face] landmarker failed to load', error)
       landmarker = null
       ready = false
+      // A transient network failure should not disable face tracking until
+      // the app is reloaded; allow the next camera session to try again.
+      initPromise = null
       return false
     }
   })()
 
-  return initPromise
+  initPromise = attempt
+  return attempt
 }
 
 export function isFaceLandmarkerReady(): boolean {

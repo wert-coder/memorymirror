@@ -66,9 +66,62 @@ try {
     .click()
   await page.locator('.memory-card').first().waitFor()
 
+  // A slow transcription must not reappear after the sheet is closed and
+  // reopened; its text belongs to the recording that was discarded.
+  let releaseStt
+  let sttIntercepted = false
+  let markSttReached
+  const sttReached = new Promise((resolve) => {
+    markSttReached = resolve
+  })
+  await page.route('**/api/stt', async (route) => {
+    sttIntercepted = true
+    markSttReached()
+    await new Promise((resolve) => {
+      releaseStt = resolve
+    })
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        success: true,
+        data: { text: 'This transcript belonged to the closed recording.' },
+      }),
+    })
+  })
+  await page.getByRole('button', { name: 'Record a conversation' }).click()
+  await page.getByRole('heading', { name: 'What would you like to remember?' }).waitFor()
+  await page.getByText('Everyone here knows this may be recorded.').click()
+  await page.getByRole('button', { name: 'Start recording' }).click()
+  await page.getByText('Recording', { exact: true }).waitFor({ timeout: 10_000 })
+  await page.waitForTimeout(900)
+  await page.getByRole('button', { name: 'Stop recording' }).click()
+  await page.getByRole('heading', { name: 'Listening back…' }).waitFor({ timeout: 10_000 })
+  await sttReached
+  await page.locator('.sheet').getByRole('button', { name: 'Close' }).click()
+  await page.locator('.sheet').waitFor({ state: 'detached' })
+
+  await page.getByRole('button', { name: 'Record a conversation' }).click()
+  await page.getByRole('heading', { name: 'What would you like to remember?' }).waitFor()
+  check(sttIntercepted, 'the closed recording reached transcription')
+  releaseStt?.()
+  await page.waitForTimeout(1200)
+  check(
+    await page.getByRole('heading', { name: 'What would you like to remember?' }).isVisible(),
+    'a closed recording cannot overwrite a new recording session',
+  )
+  check(
+    (await page.getByText('This transcript belonged to the closed recording.').count()) === 0,
+    'the stale transcript is not shown in the new session',
+  )
+  await page.locator('.sheet').getByRole('button', { name: 'Close' }).click()
+  await page.locator('.sheet').waitFor({ state: 'detached' })
+  await page.unroute('**/api/stt')
+
   await page.getByRole('button', { name: 'Record a conversation' }).click()
   await page.getByRole('heading', { name: 'What would you like to remember?' }).waitFor()
   await page.locator('.sheet .chip', { hasText: 'Margaret' }).click()
+  await page.getByText('Everyone here knows this may be recorded.').click()
   await shot('30-record-idle')
 
   await page.getByRole('button', { name: 'Start recording' }).click()
