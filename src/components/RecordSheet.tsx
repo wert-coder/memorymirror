@@ -120,6 +120,9 @@ export function RecordSheet({
     durationTimerRef.current = undefined
     stopAnalyser()
     if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+      // Closing or cancelling also ends the recording; give the same audible
+      // stop cue as the Stop button so people nearby know it has finished.
+      playCue('stop')
       try {
         recorderRef.current.stop()
       } catch {
@@ -226,12 +229,15 @@ export function RecordSheet({
       return
     }
 
-    chunksRef.current = []
+    // Keep this recording's chunks separate from any previous recorder that
+    // may still deliver its final data event after being cancelled.
+    const chunks: Blob[] = []
+    chunksRef.current = chunks
     recorder.ondataavailable = (event) => {
-      if (event.data.size > 0) chunksRef.current.push(event.data)
+      if (event.data.size > 0 && chunksRef.current === chunks) chunks.push(event.data)
     }
     recorder.onerror = () => {
-      setError('The recording stopped unexpectedly.')
+      if (session === sessionRef.current) setError('The recording stopped unexpectedly.')
     }
     try {
       recorder.start(1000)
@@ -274,6 +280,7 @@ export function RecordSheet({
       setError('The microphone did not start. Please try again.')
       return
     }
+    const session = sessionRef.current
     stoppingRef.current = true
     window.clearInterval(durationTimerRef.current)
     durationTimerRef.current = undefined
@@ -282,39 +289,42 @@ export function RecordSheet({
     setStep('transcribing')
 
     const recorder = recorderRef.current
-    const chunks = await new Promise<Blob>((resolve) => {
+    const chunks = chunksRef.current
+    const blob = await new Promise<Blob>((resolve) => {
       if (!recorder || recorder.state === 'inactive') {
-        resolve(new Blob(chunksRef.current, { type: recorder?.mimeType || 'audio/webm' }))
+        resolve(new Blob(chunks, { type: recorder?.mimeType || 'audio/webm' }))
         return
       }
       recorder.onstop = () => {
-        resolve(new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' }))
+        resolve(new Blob(chunks, { type: recorder.mimeType || 'audio/webm' }))
       }
       try {
         recorder.stop()
       } catch {
-        resolve(new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' }))
+        resolve(new Blob(chunks, { type: recorder.mimeType || 'audio/webm' }))
       }
     })
 
     recorderRef.current = null
+    if (chunksRef.current === chunks) chunksRef.current = []
     stopStream()
     setDuration(0)
 
     try {
-      const result = await transcribeAudio(chunks)
-      if (!openRef.current) return
+      const result = await transcribeAudio(blob)
+      // The sheet may have been closed and reopened while Whisper was working.
+      if (session !== sessionRef.current || !openRef.current) return
       setTranscript(result.text)
       setError(null)
       setStep('review')
     } catch (err) {
-      if (!openRef.current) return
+      if (session !== sessionRef.current || !openRef.current) return
       const message = err instanceof Error ? err.message : 'Transcription failed.'
       setTranscript('')
       setError(`${message} You can type what you remember instead.`)
       setStep('review')
     } finally {
-      stoppingRef.current = false
+      if (session === sessionRef.current) stoppingRef.current = false
     }
   }, [stopAnalyser, stopStream])
 

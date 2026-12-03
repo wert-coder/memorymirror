@@ -204,6 +204,7 @@ npm run test:visual   # screenshots and layout checks
 npm run test:ui       # consent gate, multi-person moments, people, notes, search, backup, erase
 npm run test:face     # fake-camera enrolment and recognition across reload
 npm run test:faces    # virtual camera, six real portraits, false-match and multi-face checks
+npm run test:record   # recording, discard/reopen isolation, transcript save
 npm run test:pwa      # manifest, icons, service worker, offline boot
 npm run test:live     # Whisper + Llama against the deployed app
 ```

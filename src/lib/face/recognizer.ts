@@ -24,7 +24,7 @@ export async function initFaceRecognizer(): Promise<boolean> {
   if (ready) return true
   if (initPromise) return initPromise
 
-  initPromise = (async () => {
+  const attempt = (async () => {
     try {
       ort = await import('onnxruntime-web')
       ort.env.wasm.wasmPaths = FACE_MODELS.ORT_WASM_PATH
@@ -55,7 +55,8 @@ export async function initFaceRecognizer(): Promise<boolean> {
     }
   })()
 
-  return initPromise
+  initPromise = attempt
+  return attempt
 }
 
 export function isFaceRecognizerReady(): boolean {
