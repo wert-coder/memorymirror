@@ -58,7 +58,7 @@ async function waitToastGone() {
 try {
   await page.goto(base, { waitUntil: 'networkidle' })
   await page.getByRole('button', { name: /Explore with the demo library/i }).click()
-  await page.getByRole('heading', { name: /Let the mirror see/i }).waitFor()
+  await page.locator('.mirror-stage').waitFor()
 
   await page
     .getByRole('navigation', { name: 'Main navigation' })

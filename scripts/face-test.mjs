@@ -54,10 +54,7 @@ function printLogs() {
 try {
   await page.goto(base, { waitUntil: 'networkidle' })
   await page.getByRole('button', { name: /Explore with the demo library/i }).click()
-  await page
-    .locator('video, h2:has-text("Let the mirror see")')
-    .first()
-    .waitFor({ timeout: 20_000 })
+  await page.locator('.mirror-stage').waitFor({ timeout: 20_000 })
   const startButton = page.getByRole('button', { name: /Turn on the mirror/i })
   if (await startButton.isVisible().catch(() => false)) {
     await startButton.click({ timeout: 3_000 }).catch(() => undefined)

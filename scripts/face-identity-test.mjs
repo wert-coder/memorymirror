@@ -220,7 +220,7 @@ try {
 
   await page.goto(base, { waitUntil: 'networkidle' })
   await page.getByRole('button', { name: /Explore with the demo library/i }).click()
-  await page.locator('video, h2:has-text("Let the mirror see")').first().waitFor({ timeout: 20_000 })
+  await page.locator('.mirror-stage').waitFor({ timeout: 20_000 })
   await waitForMirror()
   console.log('virtual camera ready')
 
