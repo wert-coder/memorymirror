@@ -49,8 +49,34 @@ export async function createPerson(input: NewPersonInput): Promise<Person> {
 export async function updatePerson(
   id: string,
   patch: Partial<Omit<Person, 'id' | 'createdAt'>>,
+  options: { forgetFaces?: boolean } = {},
 ): Promise<Person | undefined> {
   const db = await getDB()
+  const now = Date.now()
+
+  if (options.forgetFaces) {
+    // Consent withdrawal and face removal must land together, so the person is
+    // never left marked as unconsented while their face samples still match.
+    const tx = db.transaction(['people', 'faces'], 'readwrite')
+    const existing = await tx.objectStore('people').get(id)
+    if (!existing) {
+      await tx.done
+      return undefined
+    }
+    const updated: Person = {
+      ...existing,
+      ...patch,
+      id: existing.id,
+      createdAt: existing.createdAt,
+      updatedAt: now,
+    }
+    await tx.objectStore('people').put(updated)
+    const faceKeys = await tx.objectStore('faces').index('by-person').getAllKeys(id)
+    for (const key of faceKeys) await tx.objectStore('faces').delete(key)
+    await tx.done
+    return updated
+  }
+
   const existing = await db.get('people', id)
   if (!existing) return undefined
   const updated: Person = {
@@ -58,7 +84,7 @@ export async function updatePerson(
     ...patch,
     id: existing.id,
     createdAt: existing.createdAt,
-    updatedAt: Date.now(),
+    updatedAt: now,
   }
   await db.put('people', updated)
   return updated

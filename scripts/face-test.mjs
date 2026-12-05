@@ -1,10 +1,10 @@
 import { chromium } from 'playwright'
-import { existsSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 
 const base = process.env.BASE_URL || 'http://127.0.0.1:5173'
-const videoPath =
-  process.env.FACE_VIDEO ||
-  '/private/var/folders/xw/y9v8xfz97hb19jqf5mt4nsrw0000gn/T/opencode/face.y4m'
+const facePortrait = `data:image/jpeg;base64,${readFileSync(
+  new URL('./fixtures/faces/mae-jemison.jpg', import.meta.url),
+).toString('base64')}`
 const outDir = '.screenshots'
 mkdirSync(outDir, { recursive: true })
 
@@ -15,11 +15,7 @@ const executablePath =
 
 const browser = await chromium.launch({
   executablePath,
-  args: [
-    '--use-fake-device-for-media-stream',
-    '--use-fake-ui-for-media-stream',
-    `--use-file-for-fake-video-capture=${videoPath}`,
-  ],
+  args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
 })
 const context = await browser.newContext({
   viewport: { width: 390, height: 844 },
@@ -30,6 +26,63 @@ const context = await browser.newContext({
 })
 await context.grantPermissions(['camera'], { origin: base })
 const page = await context.newPage()
+
+await page.addInitScript(
+  ({ portrait }) => {
+    const WIDTH = 720
+    const HEIGHT = 1280
+    const canvas = document.createElement('canvas')
+    canvas.width = WIDTH
+    canvas.height = HEIGHT
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('The virtual camera needs a 2d canvas')
+
+    let frame = 0
+    const image = new Image()
+    const ready = new Promise((resolve) => {
+      image.onload = resolve
+      image.onerror = resolve
+      image.src = portrait
+    })
+
+    function draw() {
+      frame++
+      ctx.fillStyle = '#1b2029'
+      ctx.fillRect(0, 0, WIDTH, HEIGHT)
+
+      if (image.naturalWidth > 0) {
+        const scale = Math.max(WIDTH / image.naturalWidth, HEIGHT / image.naturalHeight)
+        const drawWidth = image.naturalWidth * scale
+        const drawHeight = image.naturalHeight * scale
+        const sway = Math.sin(frame / 34) * 4
+        ctx.drawImage(
+          image,
+          (WIDTH - drawWidth) / 2,
+          (HEIGHT - drawHeight) / 2 + sway,
+          drawWidth,
+          drawHeight,
+        )
+      }
+
+      // A slight live exposure change keeps the canvas producing frames.
+      ctx.fillStyle = `rgba(255,255,255,${0.004 + Math.sin(frame / 20) * 0.003})`
+      ctx.fillRect(0, 0, WIDTH, HEIGHT)
+    }
+
+    const nativeGetUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
+    navigator.mediaDevices.getUserMedia = async (constraints) => {
+      if (constraints && constraints.video) {
+        await ready
+        draw()
+        return canvas.captureStream(15)
+      }
+      return nativeGetUserMedia(constraints)
+    }
+
+    window.setInterval(draw, 1000 / 15)
+  },
+  { portrait: facePortrait },
+)
 
 const logs = []
 page.on('pageerror', (error) => logs.push(`pageerror: ${error.message}`))
