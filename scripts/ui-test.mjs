@@ -142,6 +142,93 @@ try {
   await page.getByRole('heading', { name: 'Margaret' }).waitFor()
   check(await page.getByText('2', { exact: true }).first().isVisible(), 'Margaret has 2 memories')
   await shot('22-person')
+
+  // Consent withdrawal must stop face recognition for that person.
+  await page.getByRole('button', { name: 'Edit Margaret' }).click()
+  await page.getByRole('checkbox').check()
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await waitToastGone()
+
+  const facesAdded = await page.evaluate(async () => {
+    const request = indexedDB.open('memorymirror')
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const peopleRequest = db.transaction('people').objectStore('people').getAll()
+    const people = await new Promise((resolve, reject) => {
+      peopleRequest.onsuccess = () => resolve(peopleRequest.result)
+      peopleRequest.onerror = () => reject(peopleRequest.error)
+    })
+    const margaret = people.find((person) => person.name === 'Margaret')
+    const tx = db.transaction('faces', 'readwrite')
+    tx.objectStore('faces').add({
+      id: 'consent-test-face',
+      personId: margaret.id,
+      embedding: Array(128).fill(0),
+      embeddingVersion: 2,
+      thumbnail: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==',
+      createdAt: Date.now(),
+    })
+    await new Promise((resolve, reject) => {
+      tx.oncomplete = resolve
+      tx.onerror = () => reject(tx.error)
+    })
+    const countRequest = db
+      .transaction('faces')
+      .objectStore('faces')
+      .index('by-person')
+      .count(margaret.id)
+    const count = await new Promise((resolve, reject) => {
+      countRequest.onsuccess = () => resolve(countRequest.result)
+      countRequest.onerror = () => reject(countRequest.error)
+    })
+    db.close()
+    return count
+  })
+  check(facesAdded === 1, `consented person has a saved face (${facesAdded})`)
+
+  await page.getByRole('button', { name: 'Edit Margaret' }).click()
+  await page.getByRole('checkbox').uncheck()
+  check(
+    await page.getByText(/Saving removes their saved faces/i).isVisible(),
+    'withdrawing consent explains that faces are removed',
+  )
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await waitToastGone()
+
+  const facesAfter = await page.evaluate(async () => {
+    const request = indexedDB.open('memorymirror')
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const peopleRequest = db.transaction('people').objectStore('people').getAll()
+    const people = await new Promise((resolve, reject) => {
+      peopleRequest.onsuccess = () => resolve(peopleRequest.result)
+      peopleRequest.onerror = () => reject(peopleRequest.error)
+    })
+    const margaret = people.find((person) => person.name === 'Margaret')
+    const countRequest = db
+      .transaction('faces')
+      .objectStore('faces')
+      .index('by-person')
+      .count(margaret.id)
+    const count = await new Promise((resolve, reject) => {
+      countRequest.onsuccess = () => resolve(countRequest.result)
+      countRequest.onerror = () => reject(countRequest.error)
+    })
+    db.close()
+    return count
+  })
+  check(facesAfter === 0, `withdrawing consent removes the saved face (${facesAfter})`)
+  const statsAfterConsent = await page.locator('.detail-hero .stat-value').allTextContents()
+  check(
+    statsAfterConsent[0] === '2' && statsAfterConsent[1] === '0',
+    `memories stay while face views clear (${statsAfterConsent.join('/')})`,
+  )
+  check((await page.getByText('Consent noted').count()) === 0, 'consent note is cleared')
+
   await page.getByRole('button', { name: 'Back' }).click()
   await page.getByLabel('Search people').fill('')
 

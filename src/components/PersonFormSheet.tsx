@@ -67,16 +67,21 @@ export function PersonFormSheet({
       .map((prompt) => prompt.trim())
       .filter(Boolean)
       .slice(0, 6)
+    const withdrawConsent = Boolean(person?.consentAt) && !consent
     try {
       const saved = person
-        ? await updatePerson(person.id, {
-            name: clean,
-            relationship,
-            notes,
-            prompts: cleanPrompts,
-            consentAt: consent ? (person.consentAt ?? Date.now()) : undefined,
-            avatar,
-          })
+        ? await updatePerson(
+            person.id,
+            {
+              name: clean,
+              relationship,
+              notes,
+              prompts: cleanPrompts,
+              consentAt: consent ? (person.consentAt ?? Date.now()) : undefined,
+              avatar,
+            },
+            { forgetFaces: withdrawConsent },
+          )
         : await createPerson({
             name: clean,
             relationship,
@@ -273,6 +278,11 @@ export function PersonFormSheet({
             <span className="mt-0.5 block text-[12px] text-muted">
               Ask before adding someone. This note stays on your device.
             </span>
+            {editing && person?.consentAt && !consent && (
+              <span className="mt-1 block text-[12px] text-coral/90">
+                Saving removes their saved faces. Their moments stay.
+              </span>
+            )}
           </span>
         </label>
         {error && (

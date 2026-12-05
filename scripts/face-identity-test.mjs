@@ -115,7 +115,16 @@ async function waitForMirror() {
     return video instanceof HTMLVideoElement && video.videoWidth > 0
   })
   // First use downloads the MediaPipe WASM runtime; allow for a slow network.
-  await page.getByText(/Mirror is awake/i).waitFor({ timeout: 90_000 })
+  // Once a face is recognised the pill says "Someone familiar", so treat any
+  // state other than the two loading labels as ready.
+  await page.waitForFunction(
+    () => {
+      const text = document.querySelector('.status-pill')?.textContent?.trim() ?? ''
+      return text.length > 0 && !/Waking the mirror|Learning names/i.test(text)
+    },
+    null,
+    { timeout: 90_000 },
+  )
 }
 
 try {
