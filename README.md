@@ -59,7 +59,8 @@ recording and ask for a transcript. Nothing records in the background.
 
 - A searchable circle of people with relationships, notes, good questions to ask, remembered faces,
   and moments together.
-- Per-person consent notes: “They know their face is remembered here.”
+- Per-person consent notes: “They know their face is remembered here.” Withdrawing consent removes
+  that person’s saved face views and stops recognition; their moments stay.
 - Person profiles with stats, face views, conversation starters, and all memories in one place.
 - A searchable, filterable timeline grouped by day.
 - Follow-ups surface as small "remember next time" prompts.
@@ -209,12 +210,12 @@ npm run test:pwa      # manifest, icons, service worker, offline boot
 npm run test:live     # Whisper + Llama against the deployed app
 ```
 
-`test:face` needs a synthetic face video; set `FACE_VIDEO` to its path. `test:faces` needs no camera
-and no video file: it replaces `getUserMedia` with a canvas, enrols two identities, checks that four
-other faces are not mistaken for them, verifies two faces are recognised at once, checks the result
-survives a reload, and confirms a sample from the old preprocessing build is rebuilt in place. Its
-six portraits are public-domain NASA images, credited in
-`scripts/fixtures/faces/README.md`. Set `CALIBRATE=1` with `test:faces` to print the similarity
+Both face suites need no camera and no video file: they replace `getUserMedia` with a canvas.
+`test:face` enrols one identity and checks it is recognised again after a reload. `test:faces`
+enrols two identities, checks that four other faces are not mistaken for them, verifies two faces
+are recognised at once, checks the result survives a reload, and confirms a sample from the old
+preprocessing build is rebuilt in place. Its six portraits are public-domain NASA images, credited
+in `scripts/fixtures/faces/README.md`. Set `CALIBRATE=1` with `test:faces` to print the similarity
 scores for the same person and for impostors; this is how the recognition threshold is tuned.
 
 `test:live` uses the bundled `scripts/fixtures/speech.wav`; set `FAKE_AUDIO` to another WAV file and
