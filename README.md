@@ -38,8 +38,8 @@ recording and ask for a transcript. Nothing records in the background.
   talked about last time** and **one thing to ask about**.
 - "Looks like Margaret" language when the match is less certain.
 - A "Not them?" correction that hides a wrong match immediately.
-- A new face can be enrolled in a single tap; extra views can be added to an existing person, and
-  individual face views can be removed from their profile.
+- A new face can be enrolled after an explicit consent check; extra views can be added to an
+  existing person, and individual face views can be removed from their profile.
 - Nothing is recorded from the camera. The stream stays in the page and stops when you leave.
 
 ### Keeping memories
@@ -59,8 +59,9 @@ recording and ask for a transcript. Nothing records in the background.
 
 - A searchable circle of people with relationships, notes, good questions to ask, remembered faces,
   and moments together.
-- Per-person consent notes: “They know their face is remembered here.” Withdrawing consent removes
-  that person’s saved face views and stops recognition; their moments stay.
+- Per-person consent notes: “They know their face is remembered here.” Recognition only uses face
+  views for people whose consent is noted. Withdrawing consent removes that person’s saved face
+  views and stops recognition; their moments stay.
 - Person profiles with stats, face views, conversation starters, and all memories in one place.
 - A searchable, filterable timeline grouped by day.
 - Follow-ups surface as small "remember next time" prompts.
@@ -211,7 +212,8 @@ npm run test:live     # Whisper + Llama against the deployed app
 ```
 
 Both face suites need no camera and no video file: they replace `getUserMedia` with a canvas.
-`test:face` enrols one identity and checks it is recognised again after a reload. `test:faces`
+`test:face` enrols one identity with explicit consent, checks it is recognised again after a
+reload, then removes consent while keeping the face sample and checks recognition stops. `test:faces`
 enrols two identities, checks that four other faces are not mistaken for them, verifies two faces
 are recognised at once, checks the result survives a reload, and confirms a sample from the old
 preprocessing build is rebuilt in place. Its six portraits are public-domain NASA images, credited

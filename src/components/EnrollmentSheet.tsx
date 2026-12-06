@@ -9,12 +9,13 @@ interface EnrollmentSheetProps {
   track: FaceTrack | null
   people: Person[]
   onClose: () => void
-  onSave: (name: string, relationship: string) => Promise<void>
+  onSave: (name: string, relationship: string, consent: boolean) => Promise<void>
 }
 
 export function EnrollmentSheet({ open, track, people, onClose, onSave }: EnrollmentSheetProps) {
   const [name, setName] = useState('')
   const [relationship, setRelationship] = useState('')
+  const [consent, setConsent] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -22,6 +23,7 @@ export function EnrollmentSheet({ open, track, people, onClose, onSave }: Enroll
     if (open) {
       setName('')
       setRelationship('')
+      setConsent(false)
       setBusy(false)
       setError(null)
     }
@@ -33,11 +35,11 @@ export function EnrollmentSheet({ open, track, people, onClose, onSave }: Enroll
 
   async function handleSave() {
     const clean = name.trim()
-    if (!clean || busy) return
+    if (!clean || !consent || busy) return
     setBusy(true)
     setError(null)
     try {
-      await onSave(clean, relationship)
+      await onSave(clean, relationship, consent)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not remember this person.')
       setBusy(false)
@@ -57,7 +59,7 @@ export function EnrollmentSheet({ open, track, people, onClose, onSave }: Enroll
             type="button"
             className="btn btn-primary w-full"
             onClick={handleSave}
-            disabled={!name.trim() || busy}
+            disabled={!name.trim() || !consent || busy}
           >
             {busy ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
             {existing ? `Add another view of ${existing.name.split(' ')[0]}` : 'Remember this person'}
@@ -126,6 +128,21 @@ export function EnrollmentSheet({ open, track, people, onClose, onSave }: Enroll
             ))}
           </div>
         </div>
+
+        <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-line bg-white/[0.025] p-3.5">
+          <input
+            type="checkbox"
+            className="mt-0.5 h-4 w-4 accent-[#77e6d1]"
+            checked={consent}
+            onChange={(event) => setConsent(event.target.checked)}
+          />
+          <span className="text-[12.5px] leading-relaxed text-cream-dim">
+            They know their face is remembered here.
+            <span className="mt-0.5 block text-[12px] text-muted">
+              Ask before saving a face. This stays on your device.
+            </span>
+          </span>
+        </label>
 
         {error && (
           <div className="rounded-2xl border border-coral/25 bg-coral/10 px-4 py-3 text-[12px] text-coral">

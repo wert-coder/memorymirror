@@ -134,8 +134,13 @@ export function Mirror({
     void camera.start()
   }
 
-  async function handleEnroll(track: FaceTrack, name: string, relationship: string) {
-    const person = await engine.enroll(track.id, { name, relationship })
+  async function handleEnroll(
+    track: FaceTrack,
+    name: string,
+    relationship: string,
+    consent: boolean,
+  ) {
+    const person = await engine.enroll(track.id, { name, relationship, consent })
     setEnrollTrack(null)
     onDataChanged()
     showToast(`${person.name.split(' ')[0]} is remembered.`)
@@ -425,11 +430,11 @@ export function Mirror({
         onClose={() => {
           if (!savingEnrollment) setEnrollTrack(null)
         }}
-        onSave={async (name, relationship) => {
+        onSave={async (name, relationship, consent) => {
           if (!enrollTrack) return
           setSavingEnrollment(true)
           try {
-            await handleEnroll(enrollTrack, name, relationship)
+            await handleEnroll(enrollTrack, name, relationship, consent)
           } finally {
             setSavingEnrollment(false)
           }

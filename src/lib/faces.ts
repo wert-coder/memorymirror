@@ -42,9 +42,23 @@ export interface EnrolledFace {
 
 export async function listEnrolledFaces(): Promise<EnrolledFace[]> {
   const db = await getDB()
-  const faces = await db.getAll('faces')
+  const tx = db.transaction(['people', 'faces'], 'readonly')
+  const [people, faces] = await Promise.all([
+    tx.objectStore('people').getAll(),
+    tx.objectStore('faces').getAll(),
+  ])
+  await tx.done
+
+  // Consent is the gate for recognition, not merely a note on the profile.
+  // This also protects against face samples restored from an old backup.
+  const consented = new Set(
+    people.filter((person) => Boolean(person.consentAt)).map((person) => person.id),
+  )
   return faces
-    .filter((face) => face.embeddingVersion === FACE_EMBEDDING_VERSION)
+    .filter(
+      (face) =>
+        face.embeddingVersion === FACE_EMBEDDING_VERSION && consented.has(face.personId),
+    )
     .map((face) => ({
       id: face.id,
       personId: face.personId,

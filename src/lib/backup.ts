@@ -20,12 +20,15 @@ export async function buildBackup(): Promise<string> {
     db.get('settings', 'app'),
   ])
 
+  const consented = new Set(
+    people.filter((person) => Boolean(person.consentAt)).map((person) => person.id),
+  )
   const backup: BackupFile = {
     app: 'memorymirror',
     version: 2,
     exportedAt: new Date().toISOString(),
     people,
-    faces,
+    faces: faces.filter((face) => consented.has(face.personId)),
     memories,
     settings: settings ?? {
       id: 'app',
@@ -76,7 +79,10 @@ export async function importBackup(text: string): Promise<void> {
         : []
     return { ...memory, personIds, personId: personIds[0] }
   })
-  const faces = Array.isArray(backup.faces) ? backup.faces.filter(isFace) : []
+  const personById = new Map(people.map((person) => [person.id, person]))
+  const faces = (Array.isArray(backup.faces) ? backup.faces.filter(isFace) : []).filter(
+    (face) => Boolean(personById.get(face.personId)?.consentAt),
+  )
   const settings = isSettings(backup.settings) ? backup.settings : null
 
   await clearAllData()
