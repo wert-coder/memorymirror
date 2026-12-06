@@ -143,8 +143,12 @@ try {
   await nameInput.waitFor()
   await nameInput.fill('Test Person')
   await page.getByRole('button', { name: 'Friend', exact: true }).click()
+  const savePerson = page.getByRole('button', { name: /Remember this person/i })
+  if (!(await savePerson.isDisabled())) throw new Error('Face memory did not wait for consent')
+  await page.getByRole('checkbox').check()
+  if (await savePerson.isDisabled()) throw new Error('Consent did not unlock face memory')
   await shot('11-enrollment')
-  await page.getByRole('button', { name: /Remember this person/i }).click()
+  await savePerson.click()
 
   const person = page.getByText('Test Person').first()
   try {
@@ -177,7 +181,11 @@ try {
       req.onerror = () => reject(req.error)
     })
     return {
-      people: people.map((person) => ({ name: person.name, encounters: person.encounterCount })),
+      people: people.map((person) => ({
+        name: person.name,
+        encounters: person.encounterCount,
+        consent: Boolean(person.consentAt),
+      })),
       faces: faces.map((face) => ({
         personId: face.personId,
         dims: face.embedding.length,
@@ -186,12 +194,83 @@ try {
     }
   })
   console.log('stored', JSON.stringify(stored))
+  if (!stored.people.some((person) => person.consent)) {
+    throw new Error('Enrollment did not record consent')
+  }
 
   await page.reload({ waitUntil: 'networkidle' })
   await page.locator('video').waitFor({ timeout: 20_000 })
   await page.getByText('Test Person').first().waitFor({ timeout: 150_000 })
   console.log('recognised again after reload')
   await shot('13-recognised-reload')
+
+  // A face sample can outlive consent after a restore or an older build.
+  // Recognition must stop even when that sample is still in the database.
+  const afterRevoke = await page.evaluate(async () => {
+    const request = indexedDB.open('memorymirror')
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const people = await new Promise((resolve, reject) => {
+      const req = db.transaction('people').objectStore('people').getAll()
+      req.onsuccess = () => resolve(req.result)
+      req.onerror = () => reject(req.error)
+    })
+    const person = people.find((candidate) => candidate.name === 'Test Person')
+    if (!person) throw new Error('Test Person is missing from the database')
+    delete person.consentAt
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('people', 'readwrite')
+      tx.objectStore('people').put(person)
+      tx.oncomplete = () => resolve(undefined)
+      tx.onerror = () => reject(tx.error)
+    })
+    const faceCount = await new Promise((resolve, reject) => {
+      const req = db.transaction('faces').objectStore('faces').index('by-person').count(person.id)
+      req.onsuccess = () => resolve(req.result)
+      req.onerror = () => reject(req.error)
+    })
+    db.close()
+    return { faces: faceCount, consent: Boolean(person.consentAt) }
+  })
+  if (afterRevoke.faces < 1) {
+    throw new Error('The face sample should remain in the database for this check')
+  }
+  if (afterRevoke.consent) throw new Error('Consent was not removed for this check')
+
+  await page.reload({ waitUntil: 'networkidle' })
+  await page.locator('video').waitFor({ timeout: 20_000 })
+  await page.waitForFunction(() => {
+    const video = document.querySelector('video')
+    return video instanceof HTMLVideoElement && video.videoWidth > 0
+  })
+  await page.getByText('Someone new').waitFor({ timeout: 150_000 })
+  // Recognition runs every 1.6s. Stay on this frame long enough that a
+  // matching sample would have replaced the unknown card.
+  await page.waitForTimeout(8_000)
+  const cardText = await page.locator('.presence-card').first().innerText()
+  if (cardText.includes('Test Person')) {
+    throw new Error('An unconsented face sample was still recognized')
+  }
+  if (!cardText.includes('Someone new')) {
+    throw new Error('The unconsented face disappeared instead of staying unknown')
+  }
+  console.log(`unconsented face sample is ignored (${afterRevoke.faces} stored)`)
+  await shot('14-consent-gate')
+
+  // The profile explains why recognition paused and can restore consent.
+  await page
+    .getByRole('navigation', { name: 'Main navigation' })
+    .getByRole('button', { name: 'People' })
+    .click()
+  await page.locator('.person-card').filter({ hasText: 'Test Person' }).first().click()
+  await page.getByRole('heading', { name: 'Test Person' }).waitFor()
+  await page.getByText('Face memory is paused').waitFor()
+  await page.getByRole('button', { name: 'Confirm consent' }).click()
+  await page.getByText('Consent noted', { exact: true }).waitFor({ timeout: 10_000 })
+  console.log('consent can be restored from the profile')
+  await shot('15-consent-restored')
 } catch (error) {
   console.error(error)
   await shot('99-face-test-failure').catch(() => {})

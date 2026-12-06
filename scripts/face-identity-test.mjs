@@ -99,7 +99,10 @@ async function enroll(name, relationship) {
   await page.getByRole('heading', { name: 'Who is this?' }).waitFor()
   await page.locator('#enroll-name').fill(name)
   await page.locator('.sheet .chip', { hasText: relationship }).click()
-  await page.getByRole('button', { name: 'Remember this person' }).click()
+  const savePerson = page.getByRole('button', { name: 'Remember this person' })
+  if (!(await savePerson.isDisabled())) throw new Error('Face memory did not wait for consent')
+  await page.getByRole('checkbox').check()
+  await savePerson.click()
   await page.locator('.sheet').waitFor({ state: 'detached', timeout: 20_000 })
   await page.getByText(`${name} is remembered.`).waitFor({ timeout: 20_000 })
 }

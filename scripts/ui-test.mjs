@@ -1,5 +1,6 @@
 import { chromium } from 'playwright'
 import { existsSync, mkdirSync } from 'node:fs'
+import { readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
@@ -328,6 +329,40 @@ try {
   )
   await nav('Settings')
 
+  const unconsentedFace = await page.evaluate(async () => {
+    const request = indexedDB.open('memorymirror')
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const people = await new Promise((resolve, reject) => {
+      const req = db.transaction('people').objectStore('people').getAll()
+      req.onsuccess = () => resolve(req.result)
+      req.onerror = () => reject(req.error)
+    })
+    const person = people.find((candidate) => !candidate.consentAt)
+    if (!person) {
+      db.close()
+      return null
+    }
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('faces', 'readwrite')
+      tx.objectStore('faces').add({
+        id: 'backup-consent-face',
+        personId: person.id,
+        embedding: Array(128).fill(0),
+        embeddingVersion: 2,
+        thumbnail: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==',
+        createdAt: Date.now(),
+      })
+      tx.oncomplete = () => resolve(undefined)
+      tx.onerror = () => reject(tx.error)
+    })
+    db.close()
+    return person.name
+  })
+  check(Boolean(unconsentedFace), `backup check has an unconsented face (${unconsentedFace})`)
+
   const downloadPromise = page
     .waitForEvent('download', { timeout: 15_000 })
     .catch(() => null)
@@ -348,8 +383,29 @@ try {
 
   if (downloadPath) {
     const restorePath = path.join(tmpdir(), 'memorymirror-e2e-backup.json')
-    const { copyFile } = await import('node:fs/promises')
-    await copyFile(downloadPath, restorePath)
+    const backup = JSON.parse(await readFile(downloadPath, 'utf8'))
+    check(
+      Array.isArray(backup.faces) && backup.faces.length === 0,
+      `backup omits unconsented faces (${backup.faces?.length ?? 'missing'})`,
+    )
+
+    // A hand-edited or older backup must not reintroduce a face without consent.
+    const unconsented = Array.isArray(backup.people)
+      ? backup.people.find((person) => !person.consentAt)
+      : undefined
+    if (unconsented) {
+      backup.faces = [
+        {
+          id: 'restore-consent-face',
+          personId: unconsented.id,
+          embedding: Array(128).fill(0),
+          embeddingVersion: 2,
+          thumbnail: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==',
+          createdAt: Date.now(),
+        },
+      ]
+    }
+    await writeFile(restorePath, JSON.stringify(backup))
     await page.locator('input[type=file]').setInputFiles(restorePath)
     await page.waitForTimeout(900)
     const restored = await page.locator('.card .grid .display').allTextContents()
@@ -357,6 +413,21 @@ try {
       restored[0] === '4' && restored[1] === '8',
       `backup restores people and memories (people ${restored[0]}, memories ${restored[1]})`,
     )
+    const restoredFaces = await page.evaluate(async () => {
+      const request = indexedDB.open('memorymirror')
+      const db = await new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const count = await new Promise((resolve, reject) => {
+        const req = db.transaction('faces').objectStore('faces').count()
+        req.onsuccess = () => resolve(req.result)
+        req.onerror = () => reject(req.error)
+      })
+      db.close()
+      return count
+    })
+    check(restoredFaces === 0, `restore drops unconsented faces (${restoredFaces})`)
   }
 
   await shot('23-settings-restored')

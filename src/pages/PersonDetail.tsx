@@ -15,6 +15,7 @@ import { Avatar } from '@/components/Avatar'
 import { MemoryCard } from '@/components/MemoryCard'
 import { useToast } from '@/components/Toast'
 import { deleteFace, listFaces } from '@/lib/faces'
+import { updatePerson } from '@/lib/people'
 import { formatDate, formatDay, formatRelative, groupByDay } from '@/lib/utils'
 import type { FaceSample, Memory, Person } from '@/types'
 
@@ -45,6 +46,21 @@ export function PersonDetail({
   const [faces, setFaces] = useState<FaceSample[]>([])
   const [confirmFaceId, setConfirmFaceId] = useState<string | null>(null)
   const [removingFace, setRemovingFace] = useState(false)
+  const [confirmingConsent, setConfirmingConsent] = useState(false)
+
+  async function confirmConsent() {
+    if (confirmingConsent) return
+    setConfirmingConsent(true)
+    try {
+      await updatePerson(person.id, { consentAt: Date.now() })
+      onDataChanged()
+      showToast('Consent noted. Face memory is on.')
+    } catch {
+      showToast('Could not confirm consent.', 'error')
+    } finally {
+      setConfirmingConsent(false)
+    }
+  }
 
   async function removeFace(faceId: string) {
     if (removingFace) return
@@ -197,6 +213,27 @@ export function PersonDetail({
                 {faces.length > 0 ? 'Add another view' : 'Meet in mirror'}
               </button>
             </div>
+            {faces.length > 0 && !person.consentAt && (
+              <div className="mb-3 rounded-2xl border border-amber/25 bg-amber/10 p-3.5">
+                <div className="flex items-start gap-2.5">
+                  <ShieldCheck size={15} className="mt-0.5 shrink-0 text-amber" />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[12.5px] font-medium text-cream">Face memory is paused</div>
+                    <p className="mt-1 text-[12px] leading-relaxed text-cream-dim">
+                      Confirm they know their face is stored here to start recognizing them again.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-secondary mt-3 min-h-10 w-full text-[12px]"
+                  onClick={() => void confirmConsent()}
+                  disabled={confirmingConsent}
+                >
+                  {confirmingConsent ? 'Saving…' : 'Confirm consent'}
+                </button>
+              </div>
+            )}
             {faces.length > 0 ? (
               <>
                 <div className="no-scrollbar -mx-5 flex gap-2.5 overflow-x-auto px-5 pb-1">

@@ -40,6 +40,7 @@ interface InternalTrack {
 export interface EnrollInput {
   name: string
   relationship: string
+  consent: boolean
 }
 
 export interface UseFaceEngineOptions {
@@ -338,6 +339,7 @@ export function useFaceEngine({
 
   const enroll = useCallback(
     async (trackId: number, input: EnrollInput): Promise<Person> => {
+      if (!input.consent) throw new Error('Ask before saving a face memory.')
       const track = tracksRef.current.get(trackId)
       if (!track) throw new Error('That face is no longer in view. Please look again.')
 
@@ -364,6 +366,7 @@ export function useFaceEngine({
         const updated = await updatePerson(existing.id, {
           relationship: input.relationship || existing.relationship,
           avatar: existing.avatar || thumbnail,
+          consentAt: existing.consentAt ?? Date.now(),
           lastSeenAt: Date.now(),
         })
         person = updated ?? existing
@@ -371,6 +374,7 @@ export function useFaceEngine({
         person = await createPerson({
           name: cleanName,
           relationship: input.relationship,
+          consentAt: Date.now(),
           avatar: thumbnail,
         })
       }
