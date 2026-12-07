@@ -73,7 +73,7 @@ recording and ask for a transcript. Nothing records in the background.
 - The AI endpoints reject foreign browser origins and apply a best-effort per-IP rate limit, so
   another site cannot quietly spend the Workers AI allowance.
 - Static responses carry a Content Security Policy and other security headers.
-- JSON export/import for backups, with validation on restore.
+- JSON export/import for backups, with normalising validation and an atomic restore.
 - Demo library to explore the app without entering anything personal.
 - One-tap erase for everything on the device.
 
@@ -192,7 +192,8 @@ binding works on Pages without registering a `workers.dev` subdomain.
 
 `personIds` lists everyone who was part of a moment; `personId` remains as the primary person for
 older records and single-person views. Backups are a single JSON file containing all four stores.
-Importing normalises older backups and replaces the local library.
+Importing normalises older backups and replaces the local library in one transaction; a failed
+restore leaves the current library untouched.
 
 ---
 
