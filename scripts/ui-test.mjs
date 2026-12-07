@@ -405,6 +405,18 @@ try {
         },
       ]
     }
+
+    // Older backups can omit fields that the current UI expects.
+    const partialPerson = Array.isArray(backup.people) ? backup.people[0] : undefined
+    if (partialPerson) {
+      backup.people[0] = { id: partialPerson.id, name: partialPerson.name }
+    }
+    const partialMemory = Array.isArray(backup.memories) ? backup.memories[0] : undefined
+    if (partialMemory) {
+      backup.memories[0] = { id: partialMemory.id, title: 'Older backup moment' }
+    }
+    backup.settings = { id: 'app', recognitionThreshold: 0.5 }
+
     await writeFile(restorePath, JSON.stringify(backup))
     await page.locator('input[type=file]').setInputFiles(restorePath)
     await page.waitForTimeout(900)
@@ -428,6 +440,39 @@ try {
       return count
     })
     check(restoredFaces === 0, `restore drops unconsented faces (${restoredFaces})`)
+
+    if (partialMemory) {
+      const restoredMemory = await page.evaluate(async (id) => {
+        const request = indexedDB.open('memorymirror')
+        const db = await new Promise((resolve, reject) => {
+          request.onsuccess = () => resolve(request.result)
+          request.onerror = () => reject(request.error)
+        })
+        const memory = await new Promise((resolve, reject) => {
+          const req = db.transaction('memories').objectStore('memories').get(id)
+          req.onsuccess = () => resolve(req.result)
+          req.onerror = () => reject(req.error)
+        })
+        db.close()
+        return memory
+      }, partialMemory.id)
+      check(
+        Boolean(
+          restoredMemory &&
+            Array.isArray(restoredMemory.highlights) &&
+            Array.isArray(restoredMemory.followUps) &&
+            Array.isArray(restoredMemory.tags) &&
+            typeof restoredMemory.summary === 'string' &&
+            typeof restoredMemory.createdAt === 'number',
+        ),
+        'restore fills missing memory fields',
+      )
+
+      await nav('Moments')
+      await page.getByText('Older backup moment').waitFor()
+      check(true, 'a partial backup memory renders without crashing')
+      await nav('Settings')
+    }
   }
 
   await shot('23-settings-restored')
