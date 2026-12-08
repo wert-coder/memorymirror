@@ -189,6 +189,26 @@ try {
   })
   check(facesAdded === 1, `consented person has a saved face (${facesAdded})`)
 
+  // A second open tab must pick up the withdrawal without a reload. Its
+  // in-memory gallery would otherwise keep a paused face live.
+  const otherPage = await context.newPage()
+  await otherPage.goto(base, { waitUntil: 'networkidle' })
+  await otherPage.locator('.mirror-stage').waitFor()
+  await otherPage
+    .getByRole('navigation', { name: 'Main navigation' })
+    .getByRole('button', { name: 'People' })
+    .click()
+  await otherPage.getByLabel('Search people').fill('Margaret')
+  await otherPage.waitForTimeout(250)
+  await otherPage.locator('.person-card').first().click()
+  await otherPage.getByRole('heading', { name: 'Margaret' }).waitFor()
+  await otherPage.getByText('Consent noted', { exact: true }).waitFor()
+  const otherStatsBefore = await otherPage.locator('.detail-hero .stat-value').allTextContents()
+  check(
+    otherStatsBefore[1] === '1',
+    `a second tab sees the saved face (${otherStatsBefore.join('/')})`,
+  )
+
   await page.getByRole('button', { name: 'Edit Margaret' }).click()
   await page.getByRole('checkbox').uncheck()
   check(
@@ -197,6 +217,20 @@ try {
   )
   await page.getByRole('button', { name: 'Save changes' }).click()
   await waitToastGone()
+
+  await otherPage.waitForFunction(
+    () => {
+      const values = document.querySelectorAll('.detail-hero .stat-value')
+      return values[1]?.textContent?.trim() === '0'
+    },
+    null,
+    { timeout: 10_000 },
+  )
+  check(
+    (await otherPage.getByText('Consent noted', { exact: true }).count()) === 0,
+    'a second tab clears consent and face views without a reload',
+  )
+  await otherPage.close()
 
   const facesAfter = await page.evaluate(async () => {
     const request = indexedDB.open('memorymirror')

@@ -66,8 +66,8 @@ async function shot(name) {
   console.log('saved', name)
 }
 
-async function setScene(scene) {
-  await page.evaluate((next) => window.__virtualCamera.setScene(next), scene)
+async function setScene(scene, target = page) {
+  await target.evaluate((next) => window.__virtualCamera.setScene(next), scene)
 }
 
 /** Frames without a face so the tracker starts a new identity cleanly. */
@@ -76,9 +76,9 @@ async function clearScene() {
   await page.waitForTimeout(1600)
 }
 
-async function expectName(name, { timeout = 25_000, absent = [] } = {}) {
-  await page.locator('.presence-card').filter({ hasText: name }).waitFor({ timeout })
-  const text = await page.locator('.presence-card').first().innerText()
+async function expectName(name, { timeout = 25_000, absent = [], target = page } = {}) {
+  await target.locator('.presence-card').filter({ hasText: name }).waitFor({ timeout })
+  const text = await target.locator('.presence-card').first().innerText()
   for (const other of absent) {
     if (other !== name) check(!text.includes(other), `the card does not say ${other}`)
   }
@@ -107,20 +107,20 @@ async function enroll(name, relationship) {
   await page.getByText(`${name} is remembered.`).waitFor({ timeout: 20_000 })
 }
 
-async function waitForMirror() {
-  const startButton = page.getByRole('button', { name: /Turn on the mirror/i })
+async function waitForMirror(target = page) {
+  const startButton = target.getByRole('button', { name: /Turn on the mirror/i })
   if (await startButton.isVisible().catch(() => false)) {
     await startButton.click({ timeout: 3_000 }).catch(() => undefined)
   }
-  await page.locator('video').waitFor({ timeout: 20_000 })
-  await page.waitForFunction(() => {
+  await target.locator('video').waitFor({ timeout: 20_000 })
+  await target.waitForFunction(() => {
     const video = document.querySelector('video')
     return video instanceof HTMLVideoElement && video.videoWidth > 0
   })
   // First use downloads the MediaPipe WASM runtime; allow for a slow network.
   // Once a face is recognised the pill says "Someone familiar", so treat any
   // state other than the two loading labels as ready.
-  await page.waitForFunction(
+  await target.waitForFunction(
     () => {
       const text = document.querySelector('.status-pill')?.textContent?.trim() ?? ''
       return text.length > 0 && !/Waking the mirror|Learning names/i.test(text)
@@ -131,8 +131,7 @@ async function waitForMirror() {
 }
 
 try {
-  await page.addInitScript(
-    ({ faces }) => {
+  const installVirtualCamera = ({ faces }) => {
       const WIDTH = 720
       const HEIGHT = 1280
       const canvas = document.createElement('canvas')
@@ -226,9 +225,8 @@ try {
       }
 
       window.setInterval(draw, 1000 / 15)
-    },
-    { faces },
-  )
+  }
+  await page.addInitScript(installVirtualCamera, { faces })
 
   await page.goto(base, { waitUntil: 'networkidle' })
   await page.getByRole('button', { name: /Explore with the demo library/i }).click()
@@ -394,6 +392,30 @@ try {
   await page.getByText('Mae', { exact: true }).first().waitFor()
   await page.getByText('Guion', { exact: true }).first().waitFor()
   check(true, 'both recognised people are saved in the circle')
+
+  // A second tab must stop recognising a person whose face consent is
+  // withdrawn in the first tab, without a reload.
+  const otherPage = await context.newPage()
+  await otherPage.addInitScript(installVirtualCamera, { faces })
+  await otherPage.goto(base, { waitUntil: 'networkidle' })
+  await otherPage.locator('.mirror-stage').waitFor({ timeout: 20_000 })
+  await waitForMirror(otherPage)
+  await setScene('mae', otherPage)
+  await expectName('Mae', { target: otherPage, timeout: 40_000 })
+  check(true, 'a second tab recognises Mae')
+
+  await page.locator('.person-card').filter({ hasText: 'Mae' }).first().click()
+  await page.getByRole('heading', { name: 'Mae' }).waitFor()
+  await page.getByRole('button', { name: 'Edit Mae' }).click()
+  await page.getByRole('checkbox').uncheck()
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await page.locator('.sheet').waitFor({ state: 'detached', timeout: 10_000 })
+
+  await otherPage.getByText('Someone new').waitFor({ timeout: 30_000 })
+  const otherCard = await otherPage.locator('.presence-card').first().innerText()
+  check(!otherCard.includes('Mae'), 'consent withdrawal stops recognition in another tab')
+  await otherPage.close()
+  await shot('37-cross-tab-consent')
 } catch (error) {
   failures++
   console.error(error)

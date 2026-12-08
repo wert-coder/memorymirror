@@ -16,6 +16,7 @@ import { migrateFaceEmbeddings } from '@/lib/face/migrate'
 import { isSameFace } from '@/lib/face/tracking'
 import { addFace, listEnrolledFaces, type EnrolledFace } from '@/lib/faces'
 import { createPerson, listPeople, touchPerson, updatePerson } from '@/lib/people'
+import { subscribeToDataChanges } from '@/lib/sync'
 import type { FaceEngineStatus, FaceTrack, Person, Point, Rect, TrackStatus } from '@/types'
 
 interface InternalTrack {
@@ -95,6 +96,23 @@ export function useFaceEngine({
 
   useEffect(() => {
     void refreshGallery()
+  }, [refreshGallery])
+
+  // A second tab may have withdrawn consent or changed a person. Refresh this
+  // tab's recognition gallery immediately instead of waiting for a reload.
+  useEffect(() => {
+    const refresh = () => void refreshGallery()
+    const stop = subscribeToDataChanges(refresh)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refresh()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', onVisible)
+    return () => {
+      stop()
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', onVisible)
+    }
   }, [refreshGallery])
 
   // Bring face samples created by older builds into the current embedding space.
