@@ -411,6 +411,9 @@ try {
   await page.getByRole('button', { name: 'Save changes' }).click()
   await page.locator('.sheet').waitFor({ state: 'detached', timeout: 10_000 })
 
+  // The second tab was in the background while the edit happened, so bring it
+  // forward as a person would. Recognition resumes against the fresh gallery.
+  await otherPage.bringToFront()
   await otherPage.getByText('Someone new').waitFor({ timeout: 30_000 })
   const otherCard = await otherPage.locator('.presence-card').first().innerText()
   check(!otherCard.includes('Mae'), 'consent withdrawal stops recognition in another tab')
