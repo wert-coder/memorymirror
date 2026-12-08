@@ -18,6 +18,7 @@ import { listMemories, memoryPersonIds } from '@/lib/memories'
 import { listPeople, memoryCountsByPerson, faceCountsByPerson } from '@/lib/people'
 import { getSettings, saveSettings } from '@/lib/settings'
 import { seedDemoData } from '@/lib/demo'
+import { notifyDataChanged, subscribeToDataChanges } from '@/lib/sync'
 import type { AppSettings, Memory, Person, TabId } from '@/types'
 
 export default function App() {
@@ -83,7 +84,30 @@ function AppContent() {
     }
   }, [refreshKey])
 
-  const refresh = useCallback(() => setRefreshKey((key) => key + 1), [])
+  const reload = useCallback(() => setRefreshKey((key) => key + 1), [])
+
+  const refresh = useCallback(() => {
+    reload()
+    notifyDataChanged()
+  }, [reload])
+
+  // A second tab should not keep recognising someone whose consent was just
+  // withdrawn, or show a person who was just removed, until it is reloaded.
+  useEffect(() => subscribeToDataChanges(reload), [reload])
+
+  // BroadcastChannel can be unavailable or a tab may have been asleep; a
+  // return to the app is the other safe moment to pick up library changes.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') reload()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', onVisible)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', onVisible)
+    }
+  }, [reload])
 
   const activePerson = useMemo(
     () => (personId ? people.find((person) => person.id === personId) ?? null : null),

@@ -74,6 +74,8 @@ recording and ask for a transcript. Nothing records in the background.
   another site cannot quietly spend the Workers AI allowance.
 - Static responses carry a Content Security Policy and other security headers.
 - JSON export/import for backups, with normalising validation and an atomic restore.
+- Open tabs stay in step: withdrawing consent or changing the library in one tab updates the
+  others without a reload.
 - Demo library to explore the app without entering anything personal.
 - One-tap erase for everything on the device.
 
