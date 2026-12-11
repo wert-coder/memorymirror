@@ -1,5 +1,5 @@
 import { chromium } from 'playwright'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -21,10 +21,7 @@ const faces = {
   john: asDataUrl('john-herrington.jpg'),
 }
 
-const fallbackChromium =
-  '~/Library/Caches/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-mac-arm64/chrome-headless-shell'
-const executablePath =
-  process.env.CHROME_PATH || (existsSync(fallbackChromium) ? fallbackChromium : undefined)
+const executablePath = process.env.CHROME_PATH || undefined
 
 const browser = await chromium.launch({ executablePath })
 const context = await browser.newContext({

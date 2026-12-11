@@ -1,15 +1,12 @@
 import { chromium } from 'playwright'
-import { existsSync, mkdirSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 
 const base = process.env.BASE_URL || 'https://memorymirror-app.pages.dev'
 const audioPath = process.env.FAKE_AUDIO || 'scripts/fixtures/speech.wav'
 const outDir = '.screenshots'
 mkdirSync(outDir, { recursive: true })
 
-const fallbackChromium =
-  '~/Library/Caches/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-mac-arm64/chrome-headless-shell'
-const executablePath =
-  process.env.CHROME_PATH || (existsSync(fallbackChromium) ? fallbackChromium : undefined)
+const executablePath = process.env.CHROME_PATH || undefined
 
 const browser = await chromium.launch({
   executablePath,

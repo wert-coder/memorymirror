@@ -57,7 +57,7 @@ export async function seedDemoData(): Promise<DemoResult> {
   const margaret = person(
     'Margaret',
     'Mum',
-    'Loves strong tea with two sugars. Keeps a photo of Dad by the kitchen window. Her knee is stiff on cold mornings.',
+    'Loves strong tea with two sugars. Keeps a photo of Dad by the kitchen window. Always has the radio on in the afternoon.',
     3 * HOUR,
     26,
   )
@@ -70,15 +70,15 @@ export async function seedDemoData(): Promise<DemoResult> {
   )
   const aisha = person(
     'Aisha',
-    'Carer',
-    'Visits Tuesday and Friday mornings. Uses the yellow folder for medication notes. A gentle, steady sense of humour.',
+    'Neighbour',
+    'Drops by on Tuesday and Friday mornings. Keeps a yellow folder of recipes. A gentle, steady sense of humour.',
     3 * DAY,
     31,
   )
   const tomoko = person(
     'Tomoko',
     'Neighbour',
-    'Lives at number 14. Grows tomatoes and shares them every August. Can hear the piano through the wall.',
+    'Lives down the road. Grows tomatoes and shares them every August. Can hear the piano through the wall.',
     6 * DAY,
     8,
   )
@@ -96,18 +96,18 @@ export async function seedDemoData(): Promise<DemoResult> {
         "She keeps Dad's photo by the kitchen window, where the morning light lands.",
         'The roses came through the frost — she is quietly proud of that.',
       ],
-      followUps: ['Bring the secateurs next time', 'Ask how her knee is on cold mornings'],
+      followUps: ['Bring the secateurs next time', 'Ask how the roses are doing'],
       tags: ['garden', 'mum'],
       createdAt: now - 2.5 * HOUR,
     },
     {
       personId: aisha.id,
       type: 'note',
-      title: 'The medication review moved to the 14th',
+      title: 'The soup recipe in the yellow folder',
       summary:
-        'Aisha explained that the medication review has moved to the 14th. The updated list is in the yellow folder, along with the questions to ask about the new tablets.',
-      followUps: ['Call the clinic to confirm the 14th'],
-      tags: ['health'],
+        'Aisha dropped off her soup recipe and asked for the lentil one in return. Both are in the yellow folder on the hall table.',
+      followUps: ['Write out the lentil recipe'],
+      tags: ['food'],
       createdAt: now - 26 * HOUR,
     },
     {
@@ -138,7 +138,7 @@ export async function seedDemoData(): Promise<DemoResult> {
     {
       personId: tomoko.id,
       type: 'note',
-      title: 'Tomatoes from number 14',
+      title: 'Tomatoes from down the road',
       summary:
         'Tomoko brought over a bag of tomatoes from her garden and asked whether you still play the piano. She can hear it through the wall and misses it.',
       followUps: ['Play something next Sunday afternoon'],
@@ -158,12 +158,12 @@ export async function seedDemoData(): Promise<DemoResult> {
       type: 'conversation',
       title: 'A calmer morning routine',
       summary:
-        'Aisha suggested keeping the pills beside the kettle and the yellow folder on the hall table. The mornings have felt calmer since. She also asked about the dizziness and said to note down any more episodes.',
+        'Aisha suggested keeping the yellow folder on the hall table, so it is the last thing you see on the way out. The mornings have felt calmer since. She laughed at the state of the kitchen and helped wash up.',
       transcript:
-        'Aisha came on Tuesday. We moved the pills next to the kettle and put the yellow folder on the hall table, so it is the last thing I see on my way out. She asked about the dizziness — none since last week. She said to write down the time if it happens again. She laughed at the state of the kitchen and helped wash up before she left.',
-      highlights: ['Pills by the kettle, folder on the hall table.'],
-      followUps: ['Write down any dizziness this week', 'Show Aisha the folder on Friday'],
-      tags: ['health', 'routine'],
+        'Aisha came on Tuesday. We put the yellow folder on the hall table, so it is the last thing I see on my way out. She asked about the garden and said the tomatoes were doing well. She laughed at the state of the kitchen and helped wash up before she left.',
+      highlights: ['Folder on the hall table, ready for the morning.'],
+      followUps: ['Show Aisha the folder on Friday', 'Ask about her tomato plants'],
+      tags: ['routine', 'home'],
       createdAt: now - 11 * DAY,
     },
     {
