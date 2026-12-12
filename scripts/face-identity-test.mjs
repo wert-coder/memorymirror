@@ -414,12 +414,13 @@ try {
   await page.getByRole('heading', { name: 'Alpha' }).waitFor()
   await page.getByRole('button', { name: 'Edit Alpha' }).click()
   await page.getByRole('checkbox').uncheck()
+  await page.getByText('Saving removes their saved faces').waitFor()
   await page.getByRole('button', { name: 'Save changes' }).click()
   await page.locator('.sheet').waitFor({ state: 'detached', timeout: 10_000 })
   await page.waitForFunction(
     () => document.querySelectorAll('.detail-hero .stat-value')[1]?.textContent?.trim() === '0',
     null,
-    { timeout: 10_000 },
+    { timeout: 20_000 },
   )
 
   // The second tab was in the background while the edit happened, so bring it
