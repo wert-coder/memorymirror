@@ -1,14 +1,8 @@
-import { chromium } from 'playwright'
-import { existsSync } from 'node:fs'
+import { launchBrowser } from './lib/browser.mjs'
 
 const base = process.env.BASE_URL || 'http://127.0.0.1:4173'
 
-const fallbackChromium =
-  '~/Library/Caches/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-mac-arm64/chrome-headless-shell'
-const executablePath =
-  process.env.CHROME_PATH || (existsSync(fallbackChromium) ? fallbackChromium : undefined)
-
-const browser = await chromium.launch({ executablePath })
+const browser = await launchBrowser()
 const context = await browser.newContext({
   viewport: { width: 390, height: 844 },
   isMobile: true,

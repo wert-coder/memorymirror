@@ -1,18 +1,12 @@
-import { chromium } from 'playwright'
-import { existsSync, mkdirSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
+import { launchBrowser } from './lib/browser.mjs'
 
 const base = process.env.BASE_URL || 'https://memorymirror-app.pages.dev'
 const audioPath = process.env.FAKE_AUDIO || 'scripts/fixtures/speech.wav'
 const outDir = '.screenshots'
 mkdirSync(outDir, { recursive: true })
 
-const fallbackChromium =
-  '~/Library/Caches/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-mac-arm64/chrome-headless-shell'
-const executablePath =
-  process.env.CHROME_PATH || (existsSync(fallbackChromium) ? fallbackChromium : undefined)
-
-const browser = await chromium.launch({
-  executablePath,
+const browser = await launchBrowser({
   args: [
     '--use-fake-device-for-media-stream',
     '--use-fake-ui-for-media-stream',
@@ -69,7 +63,7 @@ try {
 
   await page.getByRole('button', { name: 'Record a conversation' }).click()
   await page.getByRole('heading', { name: 'What would you like to remember?' }).waitFor()
-  await page.locator('.sheet .chip', { hasText: 'Demo-A' }).click()
+  await page.locator('.sheet .chip', { hasText: 'Demo-B' }).click()
   await page.getByText('Everyone here knows this may be recorded.').click()
 
   await page.getByRole('button', { name: 'Start recording' }).click()
@@ -80,8 +74,8 @@ try {
   await page.getByRole('heading', { name: 'Does this look right?' }).waitFor({ timeout: 120_000 })
   const transcript = (await page.getByLabel('Transcript').inputValue()).trim()
   check(
-    /demoA|garden|secateurs/i.test(transcript),
-    `Cloudflare Whisper transcribes the recording (${JSON.stringify(transcript)})`,
+    /garden|secat|father|friend/i.test(transcript),
+    `Cloudflare Whisper transcribes the synthetic recording (${JSON.stringify(transcript)})`,
   )
   check(
     (await page.locator('.sheet').getByText(/type what you remember/i).count()) === 0,
@@ -103,7 +97,7 @@ try {
   await page.locator('.sheet').waitFor()
   await page.locator('.sheet').getByText('Full transcript').click()
   check(
-    await page.getByText(/I had tea with Demo-A today/).first().isVisible(),
+    await page.getByText(/I had tea with my friend today/i).first().isVisible(),
     'the live transcript is stored with the memory',
   )
   check(

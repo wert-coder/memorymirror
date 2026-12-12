@@ -39,6 +39,8 @@ runtime is fetched from jsDelivr and cached by the service worker.
 
 ## Test fixtures
 
-The public-domain NASA portraits in `scripts/fixtures/faces/` are used only by the automated face
-tests. They are not part of the built application. Sources and licence details are in that folder's
-`README.md`.
+The face fixtures in `scripts/fixtures/faces/` are synthetic, generated portraits of people who do
+not exist. They come from the Synthetic Identity Faces dataset by `willalexm`
+(<https://huggingface.co/datasets/willalexm/synthetic-identity-faces>), licensed under CC-BY-4.0.
+They contain no photograph, name, or biometric data from a real person. See that folder's `README.md`
+for the exact identities used.

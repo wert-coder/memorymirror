@@ -1,7 +1,7 @@
 {
   "name": "memorymirror",
   "private": true,
-  "version": "2.0.7",
+  "version": "2.0.8",
   "type": "module",
   "description": "A calm, privacy-first memory companion for the people you love.",
   "license": "MIT",
@@ -21,7 +21,8 @@
     "icons": "node scripts/make-icons.mjs",
     "preview": "vite preview --host",
     "deploy": "npm run build && wrangler pages deploy dist --project-name memorymirror-app",
-    "tunnel": "npx cloudflared tunnel --url http://localhost:5173"
+    "tunnel": "npx cloudflared tunnel --url http://localhost:5173",
+    "check:pii": "node scripts/check-pii.mjs"
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "^5.3.0",

@@ -1,7 +1,7 @@
-import { chromium } from 'playwright'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { launchBrowser } from './lib/browser.mjs'
 
 const base = process.env.BASE_URL || 'http://127.0.0.1:5173'
 const outDir = '.screenshots'
@@ -13,20 +13,15 @@ const asDataUrl = (name) =>
   `data:image/jpeg;base64,${readFileSync(faceFile(name)).toString('base64')}`
 
 const faces = {
-  mae: asDataUrl('synthetic-01.jpg'),
-  guion: asDataUrl('synthetic-02.jpg'),
-  sally: asDataUrl('synthetic-03.jpg'),
-  ellison: asDataUrl('synthetic-05.jpg'),
-  kalpana: asDataUrl('synthetic-04.jpg'),
-  john: asDataUrl('synthetic-06.jpg'),
+  one: asDataUrl('synthetic-01.jpg'),
+  two: asDataUrl('synthetic-02.jpg'),
+  three: asDataUrl('synthetic-03.jpg'),
+  four: asDataUrl('synthetic-04.jpg'),
+  five: asDataUrl('synthetic-05.jpg'),
+  six: asDataUrl('synthetic-06.jpg'),
 }
 
-const fallbackChromium =
-  '~/Library/Caches/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-mac-arm64/chrome-headless-shell'
-const executablePath =
-  process.env.CHROME_PATH || (existsSync(fallbackChromium) ? fallbackChromium : undefined)
-
-const browser = await chromium.launch({ executablePath })
+const browser = await launchBrowser()
 const context = await browser.newContext({
   viewport: { width: 390, height: 844 },
   deviceScaleFactor: 2,
@@ -71,9 +66,9 @@ async function setScene(scene, target = page) {
 }
 
 /** Frames without a face so the tracker starts a new identity cleanly. */
-async function clearScene() {
-  await setScene('none')
-  await page.waitForTimeout(1600)
+async function clearScene(target = page) {
+  await setScene('none', target)
+  await target.waitForTimeout(1600)
 }
 
 async function expectName(name, { timeout = 25_000, absent = [], target = page } = {}) {
@@ -89,8 +84,8 @@ async function expectName(name, { timeout = 25_000, absent = [], target = page }
 async function expectUnknown(label = 'an unknown face') {
   await page.getByText('Someone new').waitFor({ timeout: 25_000 })
   const card = await page.locator('.presence-card').first().innerText()
-  check(!card.includes('Synthetic One'), `${label} is not mistaken for Synthetic One`)
-  check(!card.includes('Synthetic Two'), `${label} is not mistaken for Synthetic Two`)
+  check(!card.includes('Alpha'), `${label} is not mistaken for Alpha`)
+  check(!card.includes('Bravo'), `${label} is not mistaken for Bravo`)
   check(card.includes('Someone new'), `${label} offers to be remembered`)
 }
 
@@ -104,7 +99,7 @@ async function enroll(name, relationship) {
   await page.getByRole('checkbox').check()
   await savePerson.click()
   await page.locator('.sheet').waitFor({ state: 'detached', timeout: 20_000 })
-  await page.getByText(`${name} is remembered.`).waitFor({ timeout: 20_000 })
+  await page.getByText(`${name.split(' ')[0]} is remembered.`).waitFor({ timeout: 20_000 })
 }
 
 async function waitForMirror(target = page) {
@@ -178,23 +173,34 @@ try {
 
         const sway = Math.sin(frame / 34) * 4
         if (scene === 'pair') {
-          // Two people at normal webcam distance, each in their own half.
+          // Two people side by side. Crop each portrait to the head and
+          // shoulders so both faces are large enough for the detector.
           const drawContained = (image, x) => {
-            const maxWidth = 320
-            const maxHeight = 820
-            const scale = Math.min(maxWidth / image.naturalWidth, maxHeight / image.naturalHeight)
-            const drawWidth = image.naturalWidth * scale
-            const drawHeight = image.naturalHeight * scale
-            ctx.drawImage(image, x + (maxWidth - drawWidth) / 2, 70, drawWidth, drawHeight)
+            const size = 340
+            const sourceWidth = image.naturalWidth * 0.72
+            const sourceHeight = image.naturalHeight * 0.72
+            const sourceX = (image.naturalWidth - sourceWidth) / 2
+            const sourceY = image.naturalHeight * 0.04
+            ctx.drawImage(
+              image,
+              sourceX,
+              sourceY,
+              sourceWidth,
+              sourceHeight,
+              x,
+              140,
+              size,
+              size,
+            )
           }
-          if (loaded.mae) drawContained(loaded.mae, 20)
-          if (loaded.guion) drawContained(loaded.guion, 380)
-        } else if (scene === 'mae-alt' && loaded.mae) {
+          if (loaded.one) drawContained(loaded.one, 10)
+          if (loaded.two) drawContained(loaded.two, 370)
+        } else if (scene === 'one-alt' && loaded.one) {
           ctx.save()
           ctx.translate(WIDTH / 2, HEIGHT / 2)
           ctx.rotate(0.035)
           ctx.translate(-WIDTH / 2, -HEIGHT / 2)
-          drawCover(loaded.mae, -18, -26, WIDTH * 1.08, HEIGHT * 1.08, sway)
+          drawCover(loaded.one, -18, -26, WIDTH * 1.08, HEIGHT * 1.08, sway)
           ctx.restore()
           ctx.fillStyle = 'rgba(255, 214, 170, 0.06)'
           ctx.fillRect(0, 0, WIDTH, HEIGHT)
@@ -235,21 +241,21 @@ try {
   console.log('virtual camera ready')
 
   if (process.env.CALIBRATE) {
-    await setScene('mae')
+    await setScene('one')
     await expectUnknown()
-    await enroll('Synthetic One', 'Friend')
+    await enroll('Alpha', 'Friend')
 
     const rows = []
     for (const scene of [
-      'mae',
-      'mae-alt',
-      'guion',
-      'sally',
-      'ellison',
-      'kalpana',
-      'john',
-      'mae-alt',
-      'mae',
+      'one',
+      'one-alt',
+      'two',
+      'three',
+      'four',
+      'five',
+      'six',
+      'one-alt',
+      'one',
     ]) {
       await clearScene()
       await setScene(scene)
@@ -267,11 +273,11 @@ try {
     process.exit(0)
   }
 
-  await setScene('mae')
+  await setScene('one')
   await expectUnknown()
-  await enroll('Synthetic One', 'Friend')
-  await expectName('Synthetic One')
-  await shot('30-virtual-mae')
+  await enroll('Alpha', 'Friend')
+  await expectName('Alpha')
+  await shot('30-virtual-one')
 
   // Pretend this sample came from the old 0–1 preprocessing build. The
   // thumbnail is enough to rebuild it in the corrected embedding space.
@@ -307,8 +313,8 @@ try {
   })
   await page.reload({ waitUntil: 'networkidle' })
   await waitForMirror()
-  await setScene('mae')
-  await expectName('Synthetic One')
+  await setScene('one')
+  await expectName('Alpha')
   const migrated = await page.evaluate(async () => {
     const open = indexedDB.open('memorymirror')
     const db = await new Promise((resolve, reject) => {
@@ -340,26 +346,26 @@ try {
   await shot('30b-virtual-not-them')
 
   await clearScene()
-  await setScene('guion')
+  await setScene('two')
   await expectUnknown()
   await shot('31-virtual-unknown')
-  await enroll('Synthetic Two', 'Friend')
-  await expectName('Synthetic Two')
-  await shot('32-virtual-guion')
+  await enroll('Bravo', 'Friend')
+  await expectName('Bravo')
+  await shot('32-virtual-two')
 
   await clearScene()
-  await setScene('sally')
+  await setScene('three')
   await expectUnknown()
   check(
-    !(await page.locator('.mirror-bottom').innerText()).includes('Synthetic One'),
+    !(await page.locator('.mirror-bottom').innerText()).includes('Alpha'),
     'a third, unenrolled face is not swapped for a known person',
   )
   await shot('33-virtual-third-face')
 
   for (const [scene, label] of [
-    ['ellison', 'Synthetic Five'],
-    ['kalpana', 'Synthetic Four'],
-    ['john', 'Synthetic Six'],
+    ['four', 'Unknown Four'],
+    ['five', 'Unknown Five'],
+    ['six', 'Unknown Six'],
   ]) {
     await clearScene()
     await setScene(scene)
@@ -368,9 +374,9 @@ try {
   await shot('33b-virtual-more-unknown-faces')
 
   await clearScene()
-  await setScene('mae')
-  await expectName('Synthetic One', { absent: ['Synthetic Two'] })
-  await shot('34-virtual-mae-again')
+  await setScene('one')
+  await expectName('Alpha', { absent: ['Bravo'] })
+  await shot('34-virtual-one-again')
 
   await clearScene()
   await setScene('pair')
@@ -378,19 +384,19 @@ try {
   await page.getByText('2 familiar faces in view').waitFor({ timeout: 30_000 })
   check(await hint.innerText().then((text) => text.includes('2 familiar faces in view')), 'the mirror counts both people')
   const bottom = await page.locator('.mirror-bottom').innerText()
-  check(bottom.includes('Synthetic One'), 'Synthetic One appears in the two-person scene')
-  check(bottom.includes('Synthetic Two'), 'Synthetic Two appears in the two-person scene')
+  check(bottom.includes('Alpha'), 'Alpha appears in the two-person scene')
+  check(bottom.includes('Bravo'), 'Bravo appears in the two-person scene')
   await shot('35-virtual-two-faces')
 
   await page.reload({ waitUntil: 'networkidle' })
-  await setScene('mae')
+  await setScene('one')
   await waitForMirror()
-  await expectName('Synthetic One', { absent: ['Synthetic Two'] })
+  await expectName('Alpha', { absent: ['Bravo'] })
   await shot('36-virtual-reload')
 
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'People' }).click()
-  await page.getByText('Synthetic One', { exact: true }).first().waitFor()
-  await page.getByText('Synthetic Two', { exact: true }).first().waitFor()
+  await page.getByText('Alpha', { exact: true }).first().waitFor()
+  await page.getByText('Bravo', { exact: true }).first().waitFor()
   check(true, 'both recognised people are saved in the circle')
 
   // A second tab must stop recognising a person whose face consent is
@@ -400,23 +406,31 @@ try {
   await otherPage.goto(base, { waitUntil: 'networkidle' })
   await otherPage.locator('.mirror-stage').waitFor({ timeout: 20_000 })
   await waitForMirror(otherPage)
-  await setScene('mae', otherPage)
-  await expectName('Synthetic One', { target: otherPage, timeout: 40_000 })
-  check(true, 'a second tab recognises Synthetic One')
+  await setScene('one', otherPage)
+  await expectName('Alpha', { target: otherPage, timeout: 40_000 })
+  check(true, 'a second tab recognises Alpha')
 
-  await page.locator('.person-card').filter({ hasText: 'Synthetic One' }).first().click()
-  await page.getByRole('heading', { name: 'Synthetic One' }).waitFor()
-  await page.getByRole('button', { name: 'Edit Synthetic One' }).click()
+  await page.locator('.person-card').filter({ hasText: 'Alpha' }).first().click()
+  await page.getByRole('heading', { name: 'Alpha' }).waitFor()
+  await page.getByRole('button', { name: 'Edit Alpha' }).click()
   await page.getByRole('checkbox').uncheck()
   await page.getByRole('button', { name: 'Save changes' }).click()
   await page.locator('.sheet').waitFor({ state: 'detached', timeout: 10_000 })
+  await page.waitForFunction(
+    () => document.querySelectorAll('.detail-hero .stat-value')[1]?.textContent?.trim() === '0',
+    null,
+    { timeout: 10_000 },
+  )
 
   // The second tab was in the background while the edit happened, so bring it
-  // forward as a person would. Recognition resumes against the fresh gallery.
+  // forward as a person would. Start a fresh track so its recognition runs
+  // against the refreshed gallery rather than a face already on screen.
   await otherPage.bringToFront()
+  await clearScene(otherPage)
+  await setScene('one', otherPage)
   await otherPage.getByText('Someone new').waitFor({ timeout: 30_000 })
   const otherCard = await otherPage.locator('.presence-card').first().innerText()
-  check(!otherCard.includes('Synthetic One'), 'consent withdrawal stops recognition in another tab')
+  check(!otherCard.includes('Alpha'), 'consent withdrawal stops recognition in another tab')
   await otherPage.close()
   await shot('37-cross-tab-consent')
 } catch (error) {

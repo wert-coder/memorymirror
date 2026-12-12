@@ -1,5 +1,5 @@
-import { chromium } from 'playwright'
-import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
+import { launchBrowser } from './lib/browser.mjs'
 
 const base = process.env.BASE_URL || 'http://127.0.0.1:5173'
 const facePortrait = `data:image/jpeg;base64,${readFileSync(
@@ -8,13 +8,7 @@ const facePortrait = `data:image/jpeg;base64,${readFileSync(
 const outDir = '.screenshots'
 mkdirSync(outDir, { recursive: true })
 
-const fallbackChromium =
-  '~/Library/Caches/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-mac-arm64/chrome-headless-shell'
-const executablePath =
-  process.env.CHROME_PATH || (existsSync(fallbackChromium) ? fallbackChromium : undefined)
-
-const browser = await chromium.launch({
-  executablePath,
+const browser = await launchBrowser({
   args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
 })
 const context = await browser.newContext({

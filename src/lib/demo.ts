@@ -57,7 +57,7 @@ export async function seedDemoData(): Promise<DemoResult> {
   const demoA = person(
     'Demo-A',
     'Mum',
-    'Loves strong tea with two sugars. Keeps a photo of Dad by the kitchen window. Her knee is stiff on cold mornings.',
+    'Loves strong tea with two sugars. Keeps a photo of Dad by the kitchen window. She likes the window open, even on cold mornings.',
     3 * HOUR,
     26,
   )
@@ -89,7 +89,7 @@ export async function seedDemoData(): Promise<DemoResult> {
       type: 'conversation',
       title: 'Tea, and the photo by the window',
       summary:
-        'Demo-A spoke about the garden waking up and the photograph of Dad she keeps by the kitchen sink. She asked about your week and seemed a little tired, but glad of the company.',
+        'Mum spoke about the garden waking up and the photograph of Dad she keeps by the kitchen sink. She asked about your week and seemed a little tired, but glad of the company.',
       transcript:
         'We had tea in the kitchen. Mum said the roses had come through the frost after all, and that she was quietly proud of them. She pointed at the photo of Dad by the window and said the morning light lands on it just right. She asked how your week had been, and whether you were eating properly. She seemed tired, but she laughed when you said the tea was too strong.',
       highlights: [
@@ -105,9 +105,9 @@ export async function seedDemoData(): Promise<DemoResult> {
       type: 'note',
       title: 'The library visit moved to the 14th',
       summary:
-        'Demo-C explained that the library visit has moved to the 14th. The updated list is in the yellow folder, along with the questions to ask about the new tablets.',
-      followUps: ['Call the clinic to confirm the 14th'],
-      tags: ['health'],
+        'The carer explained that the library visit has moved to the 14th. The updated list of books is in the yellow folder, along with the questions for the librarian.',
+      followUps: ['Call the library to confirm the 14th'],
+      tags: ['books'],
       createdAt: now - 26 * HOUR,
     },
     {
@@ -115,9 +115,9 @@ export async function seedDemoData(): Promise<DemoResult> {
       type: 'conversation',
       title: 'A slow walk along the harbour',
       summary:
-        'Demo-B and you walked to the harbour in the late afternoon. He talked about his first watercolour class and how strange it feels to be a beginner again. He insisted on buying two lemon cakes.',
+        'Your friend and you walked to the harbour in the late afternoon. He talked about his first watercolour class and how strange it feels to be a beginner again. He insisted on buying two lemon cakes.',
       transcript:
-        'Met Demo-B by the harbour. He has started a watercolour class on Thursdays and says he is the worst in the room, which he finds oddly freeing. He remembered the name of the choir piece you both loved — the one that always caught him out on the high note. We had lemon cake at the little place by the boats. He would not let me pay.',
+        'Met your friend by the harbour. He has started a watercolour class on Thursdays and says he is the worst in the room, which he finds oddly freeing. He remembered the name of the choir piece you both loved — the one that always caught him out on the high note. We had lemon cake at the little place by the boats. He would not let me pay.',
       highlights: [
         'He said being a beginner again was humbling, but good for him.',
         'He remembered the name of the choir piece you both loved.',
@@ -131,7 +131,7 @@ export async function seedDemoData(): Promise<DemoResult> {
       type: 'note',
       title: 'The blue mug is hers',
       summary:
-        'Demo-A prefers the blue mug, the one with the small chip on the rim. She says tea tastes better in it.',
+        'Mum prefers the blue mug, the one with the small chip on the rim. She says tea tastes better in it.',
       tags: ['home'],
       createdAt: now - 3 * DAY - 8 * HOUR,
     },
@@ -140,7 +140,7 @@ export async function seedDemoData(): Promise<DemoResult> {
       type: 'note',
       title: 'Tomatoes from next door',
       summary:
-        'Demo-D brought over a bag of tomatoes from her garden and asked whether you still play the piano. She can hear it through the wall and misses it.',
+        'The neighbour brought over a bag of tomatoes from her garden and asked whether you still play the piano. She can hear it through the wall and misses it.',
       followUps: ['Play something next Sunday afternoon'],
       tags: ['neighbour', 'garden'],
       createdAt: now - 5 * DAY,
@@ -158,12 +158,12 @@ export async function seedDemoData(): Promise<DemoResult> {
       type: 'conversation',
       title: 'A calmer morning routine',
       summary:
-        'Demo-C suggested keeping the books beside the kettle and the yellow folder on the hall table. The mornings have felt calmer since. She also asked about the tiredness and said to note down any more episodes.',
+        'The carer suggested keeping the shopping list beside the kettle and the yellow folder on the hall table. The mornings have felt calmer since. She also asked about the new bus route and said to note down the times.',
       transcript:
-        'Demo-C came on Tuesday. We moved the books next to the kettle and put the yellow folder on the hall table, so it is the last thing I see on my way out. She asked about the tiredness — none since last week. She said to write down the time if it happens again. She laughed at the state of the kitchen and helped wash up before she left.',
+        'The carer came on Tuesday. We moved the shopping list next to the kettle and put the yellow folder on the hall table, so it is the last thing I see on my way out. She asked about the new bus route — the times are much easier. She said to write them down if they change again. She laughed at the state of the kitchen and helped wash up before she left.',
       highlights: ['Pills by the kettle, folder on the hall table.'],
-      followUps: ['Write down any tiredness this week', 'Show Demo-C the folder on Friday'],
-      tags: ['health', 'routine'],
+      followUps: ['Note the bus times this week', 'Show the carer the folder on Friday'],
+      tags: ['routine'],
       createdAt: now - 11 * DAY,
     },
     {
@@ -171,7 +171,7 @@ export async function seedDemoData(): Promise<DemoResult> {
       type: 'note',
       title: 'Lemon cake, no fork',
       summary:
-        'Demo-B eats lemon cake with his hands, apparently. He says forks get in the way of the important things.',
+        'Your friend eats lemon cake with his hands, apparently. He says forks get in the way of the important things.',
       tags: ['friendship'],
       createdAt: now - 16 * DAY,
     },

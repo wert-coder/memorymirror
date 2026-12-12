@@ -98,7 +98,7 @@ export function EnrollmentSheet({ open, track, people, onClose, onSave }: Enroll
             className="input"
             value={name}
             onChange={(event) => setName(event.target.value)}
-            placeholder="e.g. Demo-A"
+            placeholder="e.g. their name"
             autoFocus
             autoComplete="off"
             onKeyDown={(event) => {

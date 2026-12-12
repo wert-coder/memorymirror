@@ -1,16 +1,10 @@
-import { chromium } from 'playwright'
-import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
+import { launchBrowser } from './lib/browser.mjs'
 
 const root = path.resolve(import.meta.dirname, '..')
-const fallbackChromium =
-  '~/Library/Caches/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-mac-arm64/chrome-headless-shell'
-const executablePath =
-  process.env.CHROME_PATH || (existsSync(fallbackChromium) ? fallbackChromium : undefined)
-
 const svg = await readFile(path.join(root, 'public/icons/icon-512.svg'), 'utf8')
-const browser = await chromium.launch({ executablePath })
+const browser = await launchBrowser()
 const page = await browser.newPage()
 
 async function render(size, file, { square = false } = {}) {

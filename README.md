@@ -36,7 +36,7 @@ recording and ask for a transcript. Nothing records in the background.
   confusing two similar people.
 - A presence card shows a person's name, relationship, and — the point of the product — **what you
   talked about last time** and **one thing to ask about**.
-- "Looks like Demo-A" language when the match is less certain.
+- "Looks like a familiar name" language when the match is less certain.
 - A "Not them?" correction that hides a wrong match immediately.
 - A new face can be enrolled after an explicit consent check; extra views can be added to an
   existing person, and individual face views can be removed from their profile.
@@ -219,11 +219,14 @@ Both face suites need no camera and no video file: they replace `getUserMedia` w
 reload, then removes consent while keeping the face sample and checks recognition stops. `test:faces`
 enrols two identities, checks that four other faces are not mistaken for them, verifies two faces
 are recognised at once, checks the result survives a reload, and confirms a sample from the old
-preprocessing build is rebuilt in place. Its six portraits are public-domain NASA images, credited
-in `scripts/fixtures/faces/README.md`. Set `CALIBRATE=1` with `test:faces` to print the similarity
-scores for the same person and for impostors; this is how the recognition threshold is tuned.
+preprocessing build is rebuilt in place. Its six portraits are synthetic, generated images of
+people who do not exist, from the CC-BY-4.0 Synthetic Identity Faces dataset; they are not
+photographs of real people. Sources and licence details are in `scripts/fixtures/faces/README.md`.
+Set `CALIBRATE=1` with `test:faces` to print the similarity scores for the same person and for
+impostors; this is how the recognition threshold is tuned.
 
-`test:live` uses the bundled `scripts/fixtures/speech.wav`; set `FAKE_AUDIO` to another WAV file and
+`test:live` uses the bundled `scripts/fixtures/speech.wav`, a synthetic text-to-speech clip with no
+human voice; set `FAKE_AUDIO` to another WAV file and
 `BASE_URL` to another deployment. `test:pwa` expects a production preview on
 `http://127.0.0.1:4173`; run `npm run build && npx vite preview --port 4173` first, or set
 `BASE_URL`.

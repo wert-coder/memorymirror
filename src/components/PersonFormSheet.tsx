@@ -208,7 +208,7 @@ export function PersonFormSheet({
             className="input"
             value={name}
             onChange={(event) => setName(event.target.value)}
-            placeholder="e.g. Demo-B"
+            placeholder="e.g. their name"
             autoFocus={!editing}
             autoComplete="off"
           />
