@@ -28,7 +28,9 @@ to those components; the application code is MIT licensed (see `LICENSE`).
 | Cloudflare Workers AI (Whisper, Llama) | Cloudflare Terms of Service and Workers AI model terms |
 
 The SFace and FaceLandmarker model files are served from `public/models/`; MediaPipe's own WASM
-runtime is fetched from jsDelivr and cached by the service worker.
+runtime is served from `public/mediapipe-wasm/` and cached by the service worker. The runtime is
+copied from `@mediapipe/tasks-vision` 0.10.35; upstream build metadata paths are replaced with
+neutral placeholders, with no functional change.
 
 ## Notes
 

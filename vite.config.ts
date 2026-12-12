@@ -63,7 +63,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
-        globIgnores: ['**/wasm/**'],
+        globIgnores: ['**/wasm/**', '**/mediapipe-wasm/**'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: '/index.html',
         runtimeCaching: [
@@ -84,11 +84,11 @@ export default defineConfig({
             },
           },
           {
-            urlPattern: /^https:\/\/cdn\.jsdelivr\.net\/npm\/@mediapipe\/tasks-vision\//,
+            urlPattern: ({ url }) => url.pathname.startsWith('/mediapipe-wasm/'),
             handler: 'CacheFirst',
             options: {
               cacheName: 'mediapipe-runtime',
-              expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 },
+              expiration: { maxEntries: 4, maxAgeSeconds: 60 * 60 * 24 * 365 },
             },
           },
         ],

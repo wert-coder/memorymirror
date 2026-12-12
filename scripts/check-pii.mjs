@@ -44,6 +44,8 @@ const rules = [
   {
     name: 'personal home path',
     pattern: /(?:^|[^A-Za-z0-9_.-])\/(?:Users|home)\/[^/\s"'`]+/g,
+    // Emscripten's generated runtime uses this fixed container account.
+    allow: (value) => value.endsWith('/home/web_user'),
   },
   {
     name: 'Windows user path',

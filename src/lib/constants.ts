@@ -27,8 +27,7 @@ export const FACE_EMBEDDING_VERSION = 2
 export const FACE_MODELS = {
   /** MediaPipe FaceLandmarker — 478 landmarks + face detection. Served locally. */
   LANDMARKER_URL: '/models/face_landmarker.task',
-  MEDIAPIPE_WASM:
-    'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/wasm',
+  MEDIAPIPE_WASM: '/mediapipe-wasm',
   /** OpenCV SFace (MobileFaceNet backbone, 128-d embeddings). Served locally. */
   SFACE_URL: '/models/sface.onnx',
   ORT_WASM_PATH: '/wasm/',

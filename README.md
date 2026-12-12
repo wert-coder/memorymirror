@@ -132,8 +132,9 @@ MemoryMirror is designed around the people in front of the wearer, not only the 
 
 The ONNX WASM runtime is served from `public/wasm/` so the face model works without cross-origin
 isolation (no COOP/COEP headers required). The SFace model and the MediaPipe face model live in
-`public/models/`; MediaPipe's own WASM runtime is fetched from jsDelivr on first use and then cached
-by the service worker. No face image or embedding ever leaves the device.
+`public/models/`, and MediaPipe's own WASM runtime is vendored from `@mediapipe/tasks-vision`
+0.10.35 into `public/mediapipe-wasm/`. Face tracking therefore has no third-party runtime
+dependency. No face image or embedding ever leaves the device.
 
 ---
 
@@ -245,6 +246,7 @@ public/
   _headers              CSP and security headers for Pages
   models/               Local SFace + FaceLandmarker models
   wasm/                 ORT single-threaded WASM binaries
+  mediapipe-wasm/       MediaPipe FaceLandmarker WASM runtime
 src/
   components/           Sheets, cards, pickers, overlays, navigation
   hooks/                Camera, face engine, install prompt
