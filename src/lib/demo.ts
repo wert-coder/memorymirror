@@ -1,6 +1,6 @@
+import { DEFAULT_SETTINGS } from '@/lib/constants'
 import { getDB } from '@/lib/db'
 import { memoryPersonIds } from '@/lib/memories'
-import { saveSettings } from '@/lib/settings'
 import { uid } from '@/lib/utils'
 import type { Memory, Person } from '@/types'
 
@@ -49,9 +49,6 @@ interface MemorySpec {
 /** A small, thoughtfully written library that shows what the app feels like. */
 export async function seedDemoData(): Promise<DemoResult> {
   const db = await getDB()
-  if (await hasDemoContent()) {
-    return { seeded: false, people: 0, memories: 0 }
-  }
 
   const now = Date.now()
   const demoA = person(
@@ -193,14 +190,35 @@ export async function seedDemoData(): Promise<DemoResult> {
     isDemo: true,
   }))
 
-  const tx = db.transaction(['people', 'memories'], 'readwrite')
+  const tx = db.transaction(['people', 'memories', 'settings'], 'readwrite')
+  // The check lives inside the write transaction: two tabs that both read
+  // "no demo yet" before writing would otherwise seed the library twice.
+  const [existingPeople, existingMemories] = await Promise.all([
+    tx.objectStore('people').getAll(),
+    tx.objectStore('memories').getAll(),
+  ])
+  if (
+    existingPeople.some((item) => item.isDemo) ||
+    existingMemories.some((item) => item.isDemo)
+  ) {
+    await tx.done
+    return { seeded: false, people: 0, memories: 0 }
+  }
+
   for (const item of [demoA, demoB, demoC, demoD]) {
     void tx.objectStore('people').put(item)
   }
   for (const memory of memories) void tx.objectStore('memories').put(memory)
+
+  const settings = (await tx.objectStore('settings').get('app')) ?? {
+    id: 'app' as const,
+    ...DEFAULT_SETTINGS,
+    createdAt: now,
+    updatedAt: now,
+  }
+  await tx.objectStore('settings').put({ ...settings, onboarded: true, updatedAt: now })
   await tx.done
 
-  await saveSettings({ onboarded: true })
   return { seeded: true, people: 4, memories: memories.length }
 }
 

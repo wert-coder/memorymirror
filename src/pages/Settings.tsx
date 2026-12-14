@@ -104,6 +104,12 @@ export function Settings({
 
   async function handleImport(file: File | undefined) {
     if (!file) return
+    // Reject before reading: file.text() materialises the whole file, so the
+    // size guard inside importBackup is too late to protect a phone.
+    if (file.size > 30 * 1024 * 1024) {
+      showToast('That backup is too large.', 'error')
+      return
+    }
     setBusy('import')
     try {
       const text = await file.text()

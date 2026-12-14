@@ -1,7 +1,7 @@
 import { FACE_EMBEDDING_VERSION } from '@/lib/constants'
 import { getDB } from '@/lib/db'
 import { uid } from '@/lib/utils'
-import type { FaceSample } from '@/types'
+import type { FaceSample, Person } from '@/types'
 
 export async function listFaces(personId?: string): Promise<FaceSample[]> {
   const db = await getDB()
@@ -27,6 +27,70 @@ export async function addFace(input: {
   }
   await db.add('faces', face)
   return face
+}
+
+export interface EnrollFaceInput {
+  /** Known person, when the caller already matched one by name. */
+  personId?: string
+  name: string
+  relationship?: string
+  consentAt: number
+  avatar?: string
+  embedding: Float32Array
+  thumbnail: string
+}
+
+/**
+ * Create or update a person and add their face sample in one transaction.
+ * Enrolling them separately can leave a consented person with no face sample
+ * when the second write fails.
+ */
+export async function enrollPersonWithFace(input: EnrollFaceInput): Promise<Person> {
+  const db = await getDB()
+  const now = Date.now()
+  const tx = db.transaction(['people', 'faces'], 'readwrite')
+  const people = await tx.objectStore('people').getAll()
+  const name = input.name.trim().toLowerCase()
+  const existing = input.personId
+    ? people.find((person) => person.id === input.personId)
+    : people.find((person) => person.name.toLowerCase() === name)
+
+  let person: Person
+  if (existing) {
+    person = {
+      ...existing,
+      relationship: input.relationship || existing.relationship,
+      avatar: existing.avatar || input.avatar,
+      consentAt: existing.consentAt ?? input.consentAt,
+      lastSeenAt: now,
+      updatedAt: now,
+    }
+  } else {
+    person = {
+      id: uid(),
+      name: input.name.trim(),
+      relationship: input.relationship?.trim() ?? '',
+      notes: '',
+      consentAt: input.consentAt,
+      avatar: input.avatar,
+      lastSeenAt: now,
+      encounterCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    }
+  }
+
+  await tx.objectStore('people').put(person)
+  await tx.objectStore('faces').add({
+    id: uid(),
+    personId: person.id,
+    embedding: Array.from(input.embedding),
+    embeddingVersion: FACE_EMBEDDING_VERSION,
+    thumbnail: input.thumbnail,
+    createdAt: now,
+  })
+  await tx.done
+  return person
 }
 
 export async function deleteFace(id: string): Promise<void> {

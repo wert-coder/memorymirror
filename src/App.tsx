@@ -51,8 +51,10 @@ function AppContent() {
   const [notePersonId, setNotePersonId] = useState<string | undefined>()
   const [personFormOpen, setPersonFormOpen] = useState(false)
   const [editingPerson, setEditingPerson] = useState<Person | null>(null)
-  const [selectedMemory, setSelectedMemory] = useState<Memory | null>(null)
-  const [editingMemory, setEditingMemory] = useState<Memory | null>(null)
+  // Keep IDs, not object snapshots: a background refresh would otherwise leave
+  // an open sheet showing stale content and saving it back over a newer edit.
+  const [selectedMemoryId, setSelectedMemoryId] = useState<string | null>(null)
+  const [editingMemoryId, setEditingMemoryId] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -146,8 +148,12 @@ function AppContent() {
   }
 
   function openPerson(person: string) {
-    setSelectedMemory(null)
+    setSelectedMemoryId(null)
     setPersonId(person)
+  }
+
+  function openMemory(memory: Memory) {
+    setSelectedMemoryId(memory.id)
   }
 
   function openAddPerson() {
@@ -164,6 +170,13 @@ function AppContent() {
     setTab(next)
     setPersonId(null)
   }
+
+  const selectedMemory = selectedMemoryId
+    ? (memories.find((memory) => memory.id === selectedMemoryId) ?? null)
+    : null
+  const editingMemory = editingMemoryId
+    ? (memories.find((memory) => memory.id === editingMemoryId) ?? null)
+    : null
 
   const selectedMemoryPersonIds = selectedMemory ? memoryPersonIds(selectedMemory) : []
   const selectedMemoryPeople = people.filter((person) =>
@@ -214,7 +227,7 @@ function AppContent() {
               setPersonId(null)
               setTab('mirror')
             }}
-            onOpenMemory={setSelectedMemory}
+            onOpenMemory={openMemory}
             onDataChanged={refresh}
           />
         ) : tab === 'mirror' ? (
@@ -232,7 +245,7 @@ function AppContent() {
           <Timeline
             memories={memories}
             people={people}
-            onOpenMemory={setSelectedMemory}
+            onOpenMemory={openMemory}
             onRecord={() => openRecord()}
             onNote={() => openNote()}
           />
@@ -313,17 +326,18 @@ function AppContent() {
         memory={selectedMemory}
         person={selectedMemoryPerson}
         participants={selectedMemoryPeople}
-        onClose={() => setSelectedMemory(null)}
+        onClose={() => setSelectedMemoryId(null)}
         onDeleted={() => {
           refresh()
           showToast('The moment was removed.')
         }}
         onEdit={() => {
-          setEditingMemory(selectedMemory)
-          setSelectedMemory(null)
+          if (!selectedMemory) return
+          setEditingMemoryId(selectedMemory.id)
+          setSelectedMemoryId(null)
         }}
         onOpenPerson={(id) => {
-          setSelectedMemory(null)
+          setSelectedMemoryId(null)
           openPerson(id)
         }}
       />
@@ -331,7 +345,7 @@ function AppContent() {
       <MemoryEditSheet
         memory={editingMemory}
         people={people}
-        onClose={() => setEditingMemory(null)}
+        onClose={() => setEditingMemoryId(null)}
         onSaved={() => {
           refresh()
           showToast('The moment was updated.')

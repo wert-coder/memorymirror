@@ -53,10 +53,17 @@ export function getDB(): Promise<IDBPDatabase<MemoryMirrorDB>> {
         console.warn('[db] Upgrade blocked by another open tab.')
       },
       blocking() {
-        // Let a newer tab take over instead of blocking it forever.
-        void getDB().then((db) => db.close())
+        // Another tab is upgrading. Close our handle and drop the cache so the
+        // next call reopens at the new version instead of reusing the old one.
+        const current = dbPromise
         dbPromise = null
+        void current?.then((db) => db.close()).catch(() => {})
       },
+    }).catch((error) => {
+      // A failed open (blocked storage, a version change in another tab) must
+      // not be cached forever, or "Try again" can never recover.
+      dbPromise = null
+      throw error
     })
   }
   return dbPromise

@@ -48,11 +48,13 @@ export function MemorySheet({
 }: MemorySheetProps) {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     if (open) {
       setConfirmDelete(false)
       setBusy(false)
+      setError(null)
     }
   }, [open, memory?.id])
 
@@ -65,10 +67,15 @@ export function MemorySheet({
   async function handleDelete() {
     if (!memory || busy) return
     setBusy(true)
+    setError(null)
     try {
       await deleteMemory(memory.id)
       onDeleted(memory.id)
       onClose()
+    } catch (err) {
+      // Without this the failure is an unhandled rejection and the sheet just
+      // silently stays open.
+      setError(err instanceof Error ? err.message : 'Could not remove that moment.')
     } finally {
       setBusy(false)
     }
@@ -208,6 +215,7 @@ export function MemorySheet({
             <p className="text-[12px] leading-relaxed text-coral">
               Remove this moment? This cannot be undone.
             </p>
+            {error && <p className="mt-2 text-[11.5px] leading-relaxed text-coral">{error}</p>}
             <div className="mt-3 flex gap-2">
               <button
                 type="button"

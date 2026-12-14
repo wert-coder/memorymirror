@@ -78,10 +78,24 @@ export async function saveMemory(input: NewMemoryInput): Promise<Memory> {
 export async function updateMemory(
   id: string,
   patch: Partial<Omit<Memory, 'id' | 'createdAt'>>,
+  options: { expectedUpdatedAt?: number } = {},
 ): Promise<Memory | undefined> {
   const db = await getDB()
-  const existing = await db.get('memories', id)
-  if (!existing) return undefined
+  const tx = db.transaction('memories', 'readwrite')
+  const existing = await tx.store.get(id)
+  if (!existing) {
+    await tx.done
+    return undefined
+  }
+  // Compare-and-set inside the write transaction, so a form opened before
+  // another tab's edit cannot silently overwrite it with the older fields.
+  if (
+    options.expectedUpdatedAt !== undefined &&
+    existing.updatedAt !== options.expectedUpdatedAt
+  ) {
+    await tx.done
+    throw new Error('That moment changed in another tab. Reopen it to see the latest version.')
+  }
 
   const existingIds = memoryPersonIds(existing)
   const patchIds = Array.isArray(patch.personIds)
@@ -102,7 +116,8 @@ export async function updateMemory(
     createdAt: existing.createdAt,
     updatedAt: Date.now(),
   }
-  await db.put('memories', updated)
+  await tx.store.put(updated)
+  await tx.done
   return updated
 }
 

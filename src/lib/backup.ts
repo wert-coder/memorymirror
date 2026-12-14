@@ -74,6 +74,11 @@ export async function importBackup(text: string): Promise<void> {
   ) {
     throw new Error('That does not look like a MemoryMirror backup.')
   }
+  // A missing or unknown version used to be accepted and then normalised as
+  // v2, which wipes the library on restore and drops fields it does not know.
+  if (backup.version !== 2) {
+    throw new Error('That backup was made by a different version of MemoryMirror.')
+  }
 
   const people = backup.people
     .map(toPerson)

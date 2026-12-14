@@ -417,6 +417,16 @@ try {
       `backup omits unconsented faces (${backup.faces?.length ?? 'missing'})`,
     )
 
+    // A backup with no version must be rejected before it wipes the library.
+    const noVersionPath = path.join(tmpdir(), 'memorymirror-e2e-no-version.json')
+    const noVersion = { ...backup }
+    delete noVersion.version
+    await writeFile(noVersionPath, JSON.stringify(noVersion))
+    await page.locator('input[type=file]').setInputFiles(noVersionPath)
+    await page.locator('.toast').getByText(/different version/).waitFor()
+    check(true, 'a backup with no version is rejected')
+    await waitToastGone()
+
     // A hand-edited or older backup must not reintroduce a face without consent.
     const unconsented = Array.isArray(backup.people)
       ? backup.people.find((person) => !person.consentAt)

@@ -39,22 +39,26 @@ export function MemoryEditSheet({ memory, people, onClose, onSaved }: MemoryEdit
     setBusy(true)
     setError(null)
     try {
-      const updated = await updateMemory(memory.id, {
-        title: title.trim() || memory.title,
-        summary: summary.trim(),
-        transcript: transcript.trim() || undefined,
-        followUps: followUps
-          .split('\n')
-          .map((item) => item.trim())
-          .filter(Boolean)
-          .slice(0, 6),
-        tags: tags
-          .split(',')
-          .map((tag) => tag.trim().toLowerCase())
-          .filter(Boolean)
-          .slice(0, 8),
-        personIds,
-      })
+      const updated = await updateMemory(
+        memory.id,
+        {
+          title: title.trim() || memory.title,
+          summary: summary.trim(),
+          transcript: transcript.trim() || undefined,
+          followUps: followUps
+            .split('\n')
+            .map((item) => item.trim())
+            .filter(Boolean)
+            .slice(0, 6),
+          tags: tags
+            .split(',')
+            .map((tag) => tag.trim().toLowerCase())
+            .filter(Boolean)
+            .slice(0, 8),
+          personIds,
+        },
+        { expectedUpdatedAt: memory.updatedAt },
+      )
       if (!updated) throw new Error('That moment could not be found.')
       onSaved(updated)
       onClose()

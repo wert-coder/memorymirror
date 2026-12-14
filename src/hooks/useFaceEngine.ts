@@ -14,8 +14,8 @@ import {
 } from '@/lib/face/recognizer'
 import { migrateFaceEmbeddings } from '@/lib/face/migrate'
 import { isSameFace } from '@/lib/face/tracking'
-import { addFace, listEnrolledFaces, type EnrolledFace } from '@/lib/faces'
-import { createPerson, listPeople, touchPerson, updatePerson } from '@/lib/people'
+import { enrollPersonWithFace, listEnrolledFaces, type EnrolledFace } from '@/lib/faces'
+import { listPeople, touchPerson } from '@/lib/people'
 import { subscribeToDataChanges } from '@/lib/sync'
 import type { FaceEngineStatus, FaceTrack, Person, Point, Rect, TrackStatus } from '@/types'
 
@@ -379,25 +379,17 @@ export function useFaceEngine({
         (person) => person.name.toLowerCase() === cleanName.toLowerCase(),
       )
 
-      let person: Person
-      if (existing) {
-        const updated = await updatePerson(existing.id, {
-          relationship: input.relationship || existing.relationship,
-          avatar: existing.avatar || thumbnail,
-          consentAt: existing.consentAt ?? Date.now(),
-          lastSeenAt: Date.now(),
-        })
-        person = updated ?? existing
-      } else {
-        person = await createPerson({
-          name: cleanName,
-          relationship: input.relationship,
-          consentAt: Date.now(),
-          avatar: thumbnail,
-        })
-      }
-
-      await addFace({ personId: person.id, embedding, thumbnail })
+      // Person, consent, and face land together, so a failed face write cannot
+      // leave a consented person with no sample.
+      const person = await enrollPersonWithFace({
+        personId: existing?.id,
+        name: cleanName,
+        relationship: input.relationship,
+        consentAt: Date.now(),
+        avatar: thumbnail,
+        embedding,
+        thumbnail,
+      })
       await refreshGallery()
 
       track.status = 'recognized'

@@ -4,8 +4,14 @@ import type { AppSettings } from '@/types'
 
 export async function getSettings(): Promise<AppSettings> {
   const db = await getDB()
-  const existing = await db.get('settings', 'app')
-  if (existing) return existing
+  // Read and seed in one transaction so a concurrent save is never overwritten
+  // by the default row written during first boot.
+  const tx = db.transaction('settings', 'readwrite')
+  const existing = await tx.store.get('app')
+  if (existing) {
+    await tx.done
+    return existing
+  }
 
   const now = Date.now()
   const settings: AppSettings = {
@@ -14,7 +20,8 @@ export async function getSettings(): Promise<AppSettings> {
     createdAt: now,
     updatedAt: now,
   }
-  await db.put('settings', settings)
+  await tx.store.put(settings)
+  await tx.done
   return settings
 }
 
@@ -22,15 +29,25 @@ export async function saveSettings(
   patch: Partial<Omit<AppSettings, 'id' | 'createdAt'>>,
 ): Promise<AppSettings> {
   const db = await getDB()
-  const existing = await getSettings()
+  // Merge inside the write transaction: reading first in a separate
+  // transaction lets two tabs overwrite each other's changes.
+  const tx = db.transaction('settings', 'readwrite')
+  const now = Date.now()
+  const existing = (await tx.store.get('app')) ?? {
+    id: 'app' as const,
+    ...DEFAULT_SETTINGS,
+    createdAt: now,
+    updatedAt: now,
+  }
   const updated: AppSettings = {
     ...existing,
     ...patch,
     id: 'app',
     createdAt: existing.createdAt,
-    updatedAt: Date.now(),
+    updatedAt: now,
   }
-  await db.put('settings', updated)
+  await tx.store.put(updated)
+  await tx.done
   return updated
 }
 
